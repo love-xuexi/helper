@@ -82,8 +82,17 @@ class LLMFactory:
                 api_key=api_key,
             )
 
-        # 兜底：OpenAI 兼容接口
+        # Qwen3.7 的 OpenAI 兼容接口通过思考预算控制力度。
+        extra_body = None
+        if model.lower().startswith("qwen3.7-plus"):
+            effort = self.settings.chat_reasoning_effort
+            if effort == "off":
+                extra_body = {"enable_thinking": False}
+            elif effort == "low":
+                extra_body = {"enable_thinking": True, "thinking_budget": 4096}
+
         return ChatOpenAI(
+            extra_body=extra_body,
             model=model,
             temperature=temperature,
             streaming=streaming,

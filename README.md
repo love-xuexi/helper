@@ -15,6 +15,10 @@
 
 详见 [架构与维护](docs/RAG_ARCHITECTURE.md)、[接口](docs/RAG_API.md)、[实测结果](docs/RAG_EVALUATION.md)。
 
+## 聊天推理强度
+
+当前 CHAT_PROVIDER=openai、CHAT_MODEL=qwen3.7-plus 时，在 .env 中设置 CHAT_REASONING_EFFORT，保存后先停止再启动服务。普通与流式请求共用配置。auto 沿用平台默认，off 发送 enable_thinking=false，low 开启思考并设置 thinking_budget=4096。low 是本项目的预算映射，详见[千问兼容接口](https://platform.qianwenai.com/docs/api-reference/chat/openai-chat)。其他模型不注入这两个参数。
+
 ## 可选的千问托管知识库
 
 切换到 `KB_PROVIDER=qianwen` 时使用千问 AI 平台的 OpenAI 兼容对话接口和知识库底层检索。复制模板为 `.env`（若已存在请勿覆盖），填写 `DASHSCOPE_API_KEY`、`KB_DEFAULT_KB_IDS`；后者是千问平台知识库 ID，多个 ID 用逗号分隔。也可用 `CHAT_API_KEY`、`QIANWEN_KB_API_KEY` 分别覆盖共享 Key。按实际账号套餐检查 `CHAT_BASE_URL`、`CHAT_MODEL` 及权限，不要把 Key 提交到 Git。

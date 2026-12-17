@@ -3,7 +3,7 @@
 使用 Pydantic Settings 实现类型安全的配置管理
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     chat_api_key: str = ""
     chat_base_url: str = ""
     chat_model: str = ""
+    chat_reasoning_effort: Literal["auto", "off", "low"] = "auto"
     embedding_api_key: str = ""
     embedding_base_url: str = ""
     embedding_model: str = ""

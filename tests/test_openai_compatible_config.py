@@ -304,3 +304,23 @@ def test_rerank_service_openai_compatible_provider_uses_generic_rerank_endpoint(
         "top_n": 2,
     }
     assert [doc.page_content for doc in reranked] == ["CPU", "磁盘"]
+
+
+def test_qwen_reasoning_options(monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+
+    for effort, expected in (
+        ("auto", None),
+        ("off", {"enable_thinking": False}),
+        ("low", {"enable_thinking": True, "thinking_budget": 4096}),
+    ):
+        monkeypatch.setenv("CHAT_REASONING_EFFORT", effort)
+        settings = make_settings(chat_provider="openai", chat_api_key="test", chat_model="qwen3.7-plus")
+        factory = LLMFactory(settings=settings)
+        for streaming in (False, True):
+            assert factory.create_chat_model(streaming=streaming).extra_body == expected
+        assert factory.create_chat_model(model="other-model").extra_body is None
+    monkeypatch.setenv("CHAT_REASONING_EFFORT", "invalid")
+    with pytest.raises(ValidationError):
+        make_settings()
