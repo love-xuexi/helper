@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.tools import tool
 from loguru import logger
 
-from app.services.kb_api_client import kb_api_client
+from app.services.kb_api_client import kb_api_client, LocalKbClient
 
 
 @tool
@@ -27,7 +27,7 @@ async def retrieve_knowledge(query: str) -> tuple[str, list[dict[str, Any]]]:
     """
     try:
         logger.info(f"知识检索工具被调用: query='{query}'")
-        result = await kb_api_client.retrieve(query=query)
+        result = await kb_api_client.retrieve(query=query, **({"kb_ids":["aiops"]} if isinstance(kb_api_client, LocalKbClient) else {}))
         chunks = result.chunks
 
         if not chunks:

@@ -88,15 +88,6 @@ class FakeDirectAgent:
         yield AIMessageChunk(content="我是一个中文助手。"), {}
 
 
-class ExplodingAgent:
-    async def ainvoke(self, input, config):
-        raise AssertionError("tool agent should not be called")
-
-    async def astream(self, input, config, stream_mode):
-        raise AssertionError("tool agent should not be called")
-        yield
-
-
 def test_get_session_history_async_reads_async_checkpoint_dict():
     service = RagAgentService.__new__(RagAgentService)
     service.checkpointer = FakeAsyncCheckpointer()
@@ -114,9 +105,8 @@ def test_plain_chat_query_uses_direct_agent_and_persists_answer(monkeypatch):
     direct_agent = FakeDirectAgent()
     persisted = []
     service = RagAgentService.__new__(RagAgentService)
-    service.agent = ExplodingAgent()
-    service.direct_agent = direct_agent
-    service._direct_agent_initialized = True
+    service.agent = direct_agent
+    service._agent_initialized = True
     service.system_prompt = "system"
     monkeypatch.setattr(
         rag_module.session_persistence_manager,
@@ -124,9 +114,10 @@ def test_plain_chat_query_uses_direct_agent_and_persists_answer(monkeypatch):
         lambda **kwargs: persisted.append(kwargs),
     )
 
-    answer = asyncio.run(service.query("你叫什么？", "session-direct"))
+    answer = asyncio.run(service.query("你叫什么？", "session-direct",kb_ids=[]))
 
-    assert answer == "我是一个中文助手。"
+    assert answer["citations"]==[]
+    assert answer["answer"] == "我是一个中文助手。"
     assert direct_agent.called is True
     assert direct_agent.input == {"messages": [HumanMessage(content="你叫什么？")]}
     assert direct_agent.config == {"configurable": {"thread_id": "session-direct"}}
@@ -145,10 +136,8 @@ def test_plain_chat_stream_uses_direct_agent_and_persists_answer(monkeypatch):
     direct_agent = FakeDirectAgent()
     persisted = []
     service = RagAgentService.__new__(RagAgentService)
-    service.agent = ExplodingAgent()
+    service.agent = direct_agent
     service._agent_initialized = True
-    service.direct_agent = direct_agent
-    service._direct_agent_initialized = True
     service.system_prompt = "system"
     monkeypatch.setattr(
         rag_module.session_persistence_manager,
@@ -157,14 +146,16 @@ def test_plain_chat_stream_uses_direct_agent_and_persists_answer(monkeypatch):
     )
 
     async def collect():
-        return [chunk async for chunk in service.query_stream("你叫什么？", "session-stream")]
+        return [chunk async for chunk in service.query_stream("你叫什么？", "session-stream",kb_ids=[])]
 
     chunks = asyncio.run(collect())
 
-    assert chunks == [
+    assert chunks[:-1] == [
         {"type": "content", "data": "我是一个中文助手。", "node": "unknown"},
-        {"type": "complete"},
     ]
+    assert chunks[-1]["type"]=="done"
+    assert chunks[-1]["data"]["citations"]==[]
+    assert chunks[-1]["data"]["answer"]=="我是一个中文助手。"
     assert direct_agent.called is True
     assert direct_agent.input == {"messages": [HumanMessage(content="你叫什么？")]}
     assert direct_agent.config == {"configurable": {"thread_id": "session-stream"}}
@@ -177,14 +168,11 @@ def test_plain_chat_stream_uses_direct_agent_and_persists_answer(monkeypatch):
     ]
 
 
-def test_rag_agent_tool_routing_detects_tool_questions():
-    service = RagAgentService.__new__(RagAgentService)
-
-    assert service._should_use_agent_tools("你叫什么？") is False
-    assert service._should_use_agent_tools("服务重启后还有记忆吗？") is False
-    assert service._should_use_agent_tools("现在几点？") is True
-    assert service._should_use_agent_tools("查询 order-api 的 CPU 指标") is True
-    assert service._should_use_agent_tools("根据知识库回答 PostgreSQL 会话保存") is True
+def test_chat_explicit_retrieval_scope():
+    from app.models.request import ChatRequest
+    for ids in ([],["paper"],["aiops"],["paper","aiops"]):
+        req=ChatRequest(Id="session", Question="查询 CPU 指标",kb_ids=ids)
+        assert req.retrieval_options()=={"kb_ids":ids}
 
 
 def test_get_session_history_ignores_internal_agent_messages():

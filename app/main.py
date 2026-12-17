@@ -55,7 +55,15 @@ async def lifespan(app: FastAPI):
 
     logger.info("=" * 60)
 
-    yield
+    if config.kb_provider.lower()=="local":
+        import asyncio
+        from app.rag.manager import manager
+        await asyncio.to_thread(manager.start)
+    try:
+        yield
+    finally:
+        if config.kb_provider.lower()=="local":
+            manager.close()
 
     # 关闭时执行
     logger.info("[SessionPersistence] 正在关闭会话持久化...")

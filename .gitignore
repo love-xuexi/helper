@@ -85,3 +85,8 @@ dmypy.json
 
 job_hunter/
 .worktrees/
+
+/data/models/
+/data/qdrant/
+/data/knowledge.db*
+/data/knowledge/paper/

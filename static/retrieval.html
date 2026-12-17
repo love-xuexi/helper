@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>检索测试 · RAG</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:4vh 5%;max-width:1080px;background:#f5f7fa;color:#192f42;font:15px/1.65 system-ui}a,small,summary{color:#176661}section,article{background:white;padding:22px;margin:16px 0;border:1px solid #dfe7eb;border-radius:14px}
+form,header,section div{display:flex;gap:14px;flex-wrap:wrap;align-items:center}header,section div{justify-content:space-between}input,select,button{font:inherit;padding:7px;border-radius:7px;border:1px solid #cbd5df}input[type=number]{width:75px}input[type=search]{flex:1 1 70%}button{background:#12685f;color:white;cursor:pointer;padding-inline:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.8 system-ui}b{display:block}small{font:13px/2 monospace}summary{cursor:pointer}h1{font-size:26px}
+</style>
+<header><h1>知识库检索测试</h1><a href="/">返回聊天</a></header>
+<section id="stats">加载索引状态…</section>
+<section><form id="search">
+<label><input type="checkbox" name="kb" value="paper" checked> 论文</label>
+<label><input type="checkbox" name="kb" value="aiops" checked> 运维</label>
+<select name="mode" aria-label="检索模式"><option>hybrid</option><option>vector</option><option>bm25</option></select>
+<label>Top K <input type="number" name="top" min="1" max="100" value="5" required></label>
+<label>Fetch K <input type="number" name="count" min="1" max="200" value="20" required></label>
+<input name="q" type="search" required maxlength="2000" placeholder="输入问题，例如 BNRM 和 NormBT 的区别" aria-label="问题"><button>开始检索</button>
+</form></section>
+<div role="status" id="info"></div><main></main>
+<script>
+const el=(parent,tag,text)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
+async function api(path,init){const r=await fetch('/api/'+path,init),d=await r.json();if(!r.ok)throw Error(d.detail);return d.data}
+const statsBox=document.querySelector('#stats'),statusBox=document.querySelector('#info'),results=document.querySelector('main');
+async function load(){
+ const data=await api('kb/status');statsBox.replaceChildren();
+ for(const k of data){
+ const row=el(statsBox,'div',k.name+' · '+k.document_count+' 篇 / '+k.chunk_count+' 片段 · '+k.status+(k.error?' · '+k.error:''));
+ const btn=el(row,'button','重建');
+ btn.onclick=async()=>{btn.disabled=true;btn.textContent='重建中…';try{await api('knowledge-bases/'+k.id+'/rebuild',{method:'POST'})}catch(e){statusBox.textContent=e.message}finally{await load()}};
+ const list=el(statsBox,'details','');el(list,'summary','文档清单');
+ const docs=await api('knowledge-bases/'+k.id+'/docs');for(const doc of docs)el(list,'p',doc.name)
+ }}
+load().catch(e=>statsBox.textContent=e.message);
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();const f=new FormData(e.target);results.replaceChildren();statusBox.textContent='检索中…';
+ try{const d=await api('kb/retrieve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:f.get('q'),kb_ids:f.getAll('kb'),retrieval_mode:f.get('mode'),top_k:+f.get('top'),fetch_k:+f.get('count'),debug:true})});
+ statusBox.textContent=d.retrieval_mode+' · '+d.chunks.length+' 条结果 · '+Object.entries(d.timing_ms).map(([k,v])=>k+' '+v+' ms').join(' / ');
+ for(const x of d.chunks){const a=el(results,'article','');el(a,'b','#'+x.rank+' '+x.document+' · '+x.section);el(a,'small',['vector','bm25','rrf','rerank'].map(k=>k+' '+(x[k+'_score']?.toFixed(4)??'—')+(x[k+'_rank']?' (#'+x[k+'_rank']+')':'')).join('  /  '));el(a,'pre',x.content)}
+ }catch(error){statusBox.textContent=error.message}
+};
+</script></html>

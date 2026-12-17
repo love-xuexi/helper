@@ -50,3 +50,10 @@ python-dotenv==1.2.2          # .env 解析
 #   langchain-community            - 旧社区集成
 #   aiohttp / aiofiles             - 未直接使用
 # ============================================================
+# Local RAG
+qdrant-client>=1.20.1
+rank-bm25>=0.2.2
+jieba>=0.42.1
+onnxruntime>=1.32.0
+tokenizers>=0.20,<1
+setuptools<81

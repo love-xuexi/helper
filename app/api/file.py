@@ -7,7 +7,12 @@
 - POST /kb/retrieve：手动检索知识库（调试用）
 """
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+import asyncio
+from app.config import config
+from app.rag.manager import manager, FILES
+from app.rag.pipeline import Search, retrieve
+from pydantic import ValidationError
+from fastapi import Request, APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from loguru import logger
 
@@ -120,7 +125,10 @@ async def list_knowledge_bases():
             content={
                 "code": 200,
                 "message": "success",
-                "data": [{"id": kb.id, "name": kb.name} for kb in kbs],
+                "data": [
+                    manager.stats(kb.id) if local() else {"id": kb.id, "name": kb.name}
+                    for kb in kbs
+                ],
             },
         )
     except KbApiError as e:
@@ -135,6 +143,8 @@ async def list_knowledge_bases():
 async def list_documents(kb_id: str):
     """列出指定知识库下的文档。"""
     try:
+        if local():
+            check(kb_id)
         docs = await kb_api_client.list_documents(kb_id)
         return JSONResponse(
             status_code=200,
@@ -161,37 +171,68 @@ async def list_documents(kb_id: str):
         raise HTTPException(status_code=500, detail=f"获取文档列表失败: {e}")
 
 
-@router.post("/kb/retrieve")
-async def retrieve_knowledge(
-    query: str = Form(..., description="检索查询"),
-    kb_ids: str = Form("", description="知识库 ID 列表（逗号分隔，留空用默认）"),
-):
-    """手动检索知识库（调试/测试用）。"""
+def local():
+    return config.kb_provider.lower() == "local"
+
+
+def check(k):
+    if not local() or k not in FILES:
+        raise HTTPException(404, "本地知识库不存在")
+
+
+@router.get("/kb/status")
+async def status():
+    return {"code": 200, "data": [manager.stats(k) for k in FILES] if local() else []}
+
+
+@router.get("/knowledge-bases/{kb_id}/stats")
+async def stats(kb_id: str):
+    check(kb_id)
+    return {"code": 200, "data": manager.stats(kb_id)}
+
+
+@router.post("/knowledge-bases/{kb_id}/rebuild")
+async def rebuild(kb_id: str):
+    check(kb_id)
+    data = await asyncio.to_thread(manager.build, kb_id, True)
+    if data["error"]:
+        raise HTTPException(503, data["error"])
+    return {"code": 200, "data": data}
+
+
+@router.post(
+    "/kb/retrieve",
+    openapi_extra={
+        "requestBody": {"content": {"application/json": {"schema": Search.model_json_schema()}}}
+    },
+)
+async def retrieve_knowledge(request: Request):
     try:
-        kb_id_list = [s.strip() for s in kb_ids.split(",") if s.strip()] if kb_ids else None
-        result = await kb_api_client.retrieve(query=query, kb_ids=kb_id_list)
-        return JSONResponse(
-            status_code=200,
-            content={
-                "code": 200,
-                "message": "success",
-                "data": {
-                    "total": result.total,
-                    "chunks": [
-                        {
-                            "id": c.chunk_id,
-                            "content": c.content,
-                            "document": c.document_name,
-                            "similarity": c.similarity,
-                        }
-                        for c in result.chunks
-                    ],
-                },
-            },
-        )
+        if "application/json" in request.headers.get("content-type", ""):
+            body = await request.json()
+        else:
+            body = dict(await request.form())
+            ids = body.pop("kb_ids", "")
+            if ids:
+                body["kb_ids"] = [k.strip() for k in ids.split(",") if k.strip()]
+        if local():
+            data = await retrieve(Search.model_validate(body))
+        else:
+            result = await kb_api_client.retrieve(query=body["query"], kb_ids=body.get("kb_ids"))
+            data = dict(
+                total=result.total,
+                chunks=[
+                    dict(
+                        id=c.chunk_id,
+                        content=c.content,
+                        document=c.document_name,
+                        similarity=c.similarity,
+                    )
+                    for c in result.chunks
+                ],
+            )
+        return {"code": 200, "message": "success", "data": data}
+    except (ValueError, ValidationError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
     except KbApiError as e:
-        logger.error(f"检索失败: {e}")
-        raise HTTPException(status_code=502, detail=f"检索失败: {e}")
-    except Exception as e:
-        logger.error(f"检索失败: {e}")
-        raise HTTPException(status_code=500, detail=f"检索失败: {e}")
+        raise HTTPException(502, str(e)) from e

@@ -420,5 +420,137 @@ class KbApiClient:
             return False
 
 
+class QianwenKbApiClient(KbApiClient):
+    """千问知识库适配器；统一转换为应用内部检索结果。"""
+
+    def __init__(self) -> None:
+        self.retrieval_base = config.qianwen_kb_base_url.rstrip("/")
+        self.timeout = config.kb_timeout_seconds
+
+    @property
+    def headers(self) -> dict[str, str]:
+        key = config.qianwen_kb_api_key or config.dashscope_api_key
+        if not key:
+            raise KbApiError("请配置 DASHSCOPE_API_KEY 或 QIANWEN_KB_API_KEY")
+        return {"Authorization": f"Bearer {key}"}
+
+    def _handle_response(self, response: httpx.Response, action: str) -> dict[str, Any]:
+        if response.status_code >= 400:
+            raise KbApiError(f"{action}失败: HTTP {response.status_code}", status_code=response.status_code)
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise KbApiError(f"{action}响应不是有效 JSON") from exc
+        if not isinstance(body, dict):
+            raise KbApiError(f"{action}响应格式错误")
+        if body.get("success") is False or body.get("code") not in (None, "Success", 200):
+            raise KbApiError(f"{action}业务错误: {body.get('code', 'unknown')}，请求 ID: {body.get('request_id', 'unknown')}")
+        return body
+
+    async def retrieve(self, query: str, botcode: str | None = None,
+                       kb_ids: list[str] | None = None,
+                       metadata_conditions: list[dict[str, Any]] | None = None) -> RetrievalResult:
+        if metadata_conditions:
+            raise KbApiError("千问底层检索暂不支持旧版元数据条件")
+        ids = kb_ids or config.kb_default_kb_id_list
+        if not ids:
+            raise KbApiError("请在 KB_DEFAULT_KB_IDS 中配置千问知识库 ID")
+        chunks = []
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                for index_id in ids:
+                    response = await client.post(
+                        f"{self.retrieval_base}/api/v1/indices/rag/index/retrieve",
+                        headers=self.headers,
+                        json={"index_id": index_id, "query": query, "top_k": config.kb_top_k},
+                    )
+                    body = self._handle_response(response, "千问知识库检索")
+                    data = body.get("data")
+                    if not isinstance(data, dict) or not isinstance(data.get("nodes"), list):
+                        raise KbApiError("千问知识库检索响应缺少 nodes")
+                    for node in data["nodes"]:
+                        metadata = node.get("metadata") or {}
+                        chunks.append(RetrievedChunk(
+                            content=metadata.get("content") or node.get("text") or "",
+                            chunk_id=str(metadata.get("_id") or metadata.get("chunk_id") or ""),
+                            document_id=str(metadata.get("doc_id") or ""),
+                            document_name=metadata.get("doc_name") or "",
+                            dataset_id=str(metadata.get("pipeline_id") or index_id),
+                            similarity=float(node.get("score") or 0), raw=node,
+                        ))
+        except KbApiError:
+            raise
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise KbApiError(f"千问知识库检索异常: {type(exc).__name__}") from exc
+        chunks.sort(key=lambda item: item.similarity, reverse=True)
+        return RetrievalResult(chunks=chunks[:config.kb_top_k], total=len(chunks))
+
+    async def list_knowledge_bases(self) -> list[KnowledgeBase]:
+        data = await self._list("/api/v1/indices/rag/index/list", {})
+        return [KnowledgeBase(id=str(row.get("id") or row.get("pipelineId") or ""),
+                              name=row.get("name") or "") for row in data]
+
+    async def list_documents(self, kb_id: str) -> list[DocumentInfo]:
+        data = await self._list("/api/v1/indices/rag/index/files", {"index_id": kb_id})
+        return [DocumentInfo(id=str(row.get("doc_id") or ""), kb_id=kb_id,
+                             name=row.get("doc_name") or "") for row in data]
+
+    async def _list(self, path: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                for page in range(1, 101):
+                    response = await client.get(self.retrieval_base + path, headers=self.headers,
+                                                params={**params, "page_number": page, "page_size": 100})
+                    data = self._handle_response(response, "千问知识库列表").get("data", {})
+                    batch = data.get("rows")
+                    if not isinstance(batch, list):
+                        raise KbApiError("千问知识库列表响应缺少 rows")
+                    rows.extend(batch)
+                    if len(rows) >= data.get("total_count", len(rows)) or not batch:
+                        return rows
+            raise KbApiError("千问知识库列表超过分页上限")
+        except KbApiError:
+            raise
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise KbApiError(f"千问知识库列表异常: {type(exc).__name__}") from exc
+
+    async def upload_document(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        raise KbApiError("千问文件上传尚未迁移，请先在千问平台上传并完成索引构建")
+
+    async def retrieve_by_ids(self, *args: Any, **kwargs: Any) -> RetrievalResult:
+        raise KbApiError("千问知识库暂不支持旧版 retrieve_by_ids 接口")
+
+    async def faq_retrieve(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        raise KbApiError("千问知识库暂不支持旧版 FAQ 接口")
+
+
 # 全局单例
-kb_api_client = KbApiClient()
+
+class LocalKbClient:
+    async def retrieve(self,query,kb_ids=None,**options):
+        from app.rag.pipeline import Search,retrieve
+        data=await retrieve(Search(query=query,kb_ids=kb_ids,**options))
+        chunks=[RetrievedChunk(content=x['content'],chunk_id=x['id'],document_id=x['document_id'],document_name=x['document'],dataset_id=x['kb_id'],similarity=x['similarity'],raw=x) for x in data['chunks']]
+        return RetrievalResult(chunks=chunks,total=data['total'],raw=data)
+
+    async def list_knowledge_bases(self):
+        from app.rag.manager import NAMES
+        return [KnowledgeBase(id=k,name=v) for k,v in NAMES.items()]
+
+    async def list_documents(self,kb_id):
+        from app.rag.manager import manager
+        rows=manager.states.get(kb_id,{}).get('rows',[])
+        return list({x['document_id']:DocumentInfo(id=x['document_id'],kb_id=kb_id,name=x['document_name']) for x in rows}.values())
+
+    async def upload_document(self,*args,**kwargs):
+        raise KbApiError("本地知识库仅支持固定文档清单")
+
+    async def health_check(self):
+        from app.rag.manager import manager
+        return len(manager.states)==2
+
+if config.kb_provider.lower()=="local":
+    kb_api_client=LocalKbClient()
+else:
+    kb_api_client = QianwenKbApiClient() if config.kb_provider.lower() == "qianwen" else KbApiClient()

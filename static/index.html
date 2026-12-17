@@ -99,6 +99,12 @@
                 </div>
 
                 <div class="chat-input-container">
+                    <div id="ragScope" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;padding:6px 12px;color:#475569">
+                        <label><input type="checkbox" value="paper" checked> 论文知识库</label>
+                        <label><input type="checkbox" value="aiops" checked> 运维知识库</label>
+                        <a href="/static/retrieval.html" target="_blank" rel="noopener">检索测试 ↗</a>
+                        <span id="ragState" role="status"></span>
+                    </div>
                     <div class="input-group-wrapper">
                         <div class="input-wrapper">
                             <textarea id="messageInput" placeholder="输入您的问题..." maxlength="2000" class="message-input" rows="1"></textarea>
@@ -311,6 +317,6 @@
     <!-- 通知容器 -->
     <div id="notificationContainer" class="notification-container"></div>
 
-    <script src="/static/app.js?v=15"></script>
+    <script src="/static/app.js?v=16"></script>
 </body>
 </html>

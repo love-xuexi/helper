@@ -2,10 +2,36 @@
 
 > 基于知识库 API 的智能问答系统，支持 RAG 检索、引用来源标注、反馈评价
 
+
+## 本地双知识库
+
+默认使用 Qdrant Local、BGE-small-zh-v1.5 和 BM25。论文与 AIOps 各 5 篇，聊天框可联合检索、单选或全部关闭。无有效命中时使用通用聊天。
+
+1. 使用 Python 3.12，保留已有 `.env`。新环境从 `.env.example` 复制，填写聊天模型 Key。独立检索不需要 Key。
+2. 运维文档位于 `aiops-docs/`，论文位于 `data/knowledge/paper/`。论文仅保存在本机，新克隆需按 [固定文件清单](app/rag/ingestion.py) 放入原文或设置 `KB_PAPER_DIR`。
+3. 双击 `start-windows.bat`。首次会下载约 95 MB 的 ONNX 权重。访问 [聊天](http://localhost:9983)、[检索测试](http://localhost:9983/static/retrieval.html) 或 [API 文档](http://localhost:9983/docs)。退出用 `stop-windows.bat`。
+
+向量化在本机完成。发送聊天请求会把问题、会话上下文和命中的片段发往配置的模型服务。调试接口能读取原文，仅在可信环境使用。
+
+详见 [架构与维护](docs/RAG_ARCHITECTURE.md)、[接口](docs/RAG_API.md)、[实测结果](docs/RAG_EVALUATION.md)。
+
+## 可选的千问托管知识库
+
+切换到 `KB_PROVIDER=qianwen` 时使用千问 AI 平台的 OpenAI 兼容对话接口和知识库底层检索。复制模板为 `.env`（若已存在请勿覆盖），填写 `DASHSCOPE_API_KEY`、`KB_DEFAULT_KB_IDS`；后者是千问平台知识库 ID，多个 ID 用逗号分隔。也可用 `CHAT_API_KEY`、`QIANWEN_KB_API_KEY` 分别覆盖共享 Key。按实际账号套餐检查 `CHAT_BASE_URL`、`CHAT_MODEL` 及权限，不要把 Key 提交到 Git。
+
+在[千问知识库](https://platform.qianwenai.com/docs/agent-infra/rag/getting-started/quickstart)创建知识库、上传可用文档并等待导入完成，复制知识库 ID。检索调用[底层检索接口](https://platform.qianwenai.com/docs/agent-infra/rag/integration/third-party)，直接返回召回结果，本层不做重排；`KB_TOP_K` 和 `KB_SIMILARITY_THRESHOLD` 控制本地结果数量和阈值。多个库分别查询后按返回分数合并，跨库分数未必可比。
+
+当前已适配检索、知识库列表、文档列表；应用内文件上传尚未迁移，请在平台控制台导入。旧 FAQ 和按 ID 检索不支持。知识库或模型缺配置时不能进行真实问答；RAG 检索失败时现有逻辑会降级为空上下文，需查看服务日志和 `/api/health`。运维 MCP 仍为本地演示服务，与千问知识库迁移无关。
+
+Windows 可使用 Python 3.12 建立环境：`C:\Users\GUDGA\AppData\Local\Programs\Python\Python312\python.exe -m venv .venv`，安装 uv 后用 `uv sync --locked --extra dev --python C:\Users\GUDGA\AppData\Local\Programs\Python\Python312\python.exe` 同步锁定依赖，然后运行 `.\.venv\Scripts\python.exe -m app.run_server`。浏览器访问 `http://127.0.0.1:9983`。完整功能还需可用的模型、知识库、依赖和网络。
+
+
+> 下方原有配置和接口说明部分仍描述旧版内网知识库，本地模式以顶部双知识库说明为准；尚未迁移的上传接口请勿使用。
+
 ## ✨ 核心特性
 
 - 🤖 **智能问答** - 调用知识库 API 完成混合语义检索，LLM 基于检索结果生成回答
-- 📎 **引用标注** - 每条回答附带引用来源（文档名称、片段ID、相似度），可溯源核实，减少幻觉
+- 📎 **引用标注** - 检索命中时附带引用来源（文档名称、片段ID、相似度），可溯源核实，减少幻觉
 - 👍 **反馈评价** - 点赞/不喜欢按钮 + 结构化负反馈收集（回答不准确、文档已过时等），反馈数据入库
 - 🐞 **Bug 上报** - 支持分类上报 Bug（检索问题/生成问题/模型配置问题/其他），可上传附件，关联会话上下文
 - 📊 **管理后台** - 可视化管理页面，查看 Bug 列表、反馈记录、会话历史，支持 Bug 状态管理
@@ -29,7 +55,7 @@
 用户可点赞/不喜欢 → 反馈数据存入 SQLite
 ```
 
-**与旧版区别**：不再需要本地 Milvus 向量库、Embedding 服务、Rerank 服务，RAG 检索直接调用内网知识库 API。
+**与旧版区别**：不再需要本地 Milvus 向量库、Embedding 服务、Rerank 服务，本地模式在应用内运行向量检索。
 
 ## 🚀 快速开始
 
@@ -250,10 +276,10 @@ helper/
 
 ### 1. 智能问答与多模态检索
 
-- **混合语义检索**：调用知识库 API 完成向量检索 + 关键词检索 + 重排，返回最相关的 3-5 条片段
-- **多源异构解析**：知识库平台支持 PDF、Word、Excel、图片等多种格式
+- **混合语义检索**：默认使用向量与关键词检索，通过 RRF 合并候选，取前 5 条，预留重排接口
+- **多源异构解析**：托管知识库平台支持 PDF、Word、Excel、图片等多种格式
 - **上下文管理**：保留最近 3-5 轮对话历史，支持多轮问答
-- **结构化答案生成**：AI 基于检索文档生成回答，强制要求附带引用来源 [1][2]，无答案时回答"根据现有知识库无法回答"
+- **结构化答案生成**：AI 基于检索文档生成回答，强制要求附带引用来源 [1][2]，未命中时允许通用回答
 
 ### 2. 精细化反馈与评价系统
 

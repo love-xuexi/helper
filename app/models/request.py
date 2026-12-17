@@ -3,6 +3,7 @@
 定义 API 请求的 Pydantic 模型
 """
 
+from typing import Literal
 from pydantic import BaseModel, Field
 
 
@@ -11,6 +12,14 @@ class ChatRequest(BaseModel):
 
     id: str = Field(..., description="会话 ID", alias="Id")
     question: str = Field(..., description="用户问题", alias="Question")
+
+    kb_ids: list[Literal["paper", "aiops"]] | None = None
+    retrieval_mode: Literal["hybrid", "bm25", "vector"] | None = None
+    top_k: int | None = Field(None, ge=1, le=100)
+    enable_rerank: Literal[False] = Field(False, description="尚未配置重排序模型")
+
+    def retrieval_options(self):
+        return self.model_dump(include={"kb_ids", "retrieval_mode", "top_k"}, exclude_none=True)
 
     class Config:
         populate_by_name = True

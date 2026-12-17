@@ -10,7 +10,13 @@ echo Starting Smart QA Assistant
 echo ====================================
 echo.
 
+curl.exe --noproxy "*" -fsS --max-time 2 http://127.0.0.1:9983/api/kb/status >nul 2>&1
+if not errorlevel 1 (
+    echo [OK] Already running at http://127.0.0.1:9983
+    goto :done
+)
 echo [1/7] Checking package manager...
+if exist ".venv\Scripts\uv.exe" set "PATH=%CD%\.venv\Scripts;%PATH%"
 where uv >nul 2>&1
 if errorlevel 1 (
     echo [INFO] uv.exe was not found. pip fallback will be used.
@@ -46,14 +52,7 @@ if not exist ".venv\Scripts\python.exe" (
         echo [WARN] uv venv failed. Falling back to python -m venv.
     )
 
-    where python >nul 2>&1
-    if errorlevel 1 (
-        echo [ERROR] Python was not found in PATH.
-        echo [TIP] Install Python 3.11, 3.12, or 3.13 and try again.
-        goto :fail
-    )
-
-    python -m venv .venv
+    "C:\Users\GUDGA\AppData\Local\Programs\Python\Python312\python.exe" -m venv .venv
     if errorlevel 1 (
         echo [ERROR] Virtual environment creation failed.
         echo [TIP] Make sure Python 3.11, 3.12, or 3.13 is installed.
@@ -99,7 +98,7 @@ if errorlevel 1 (
     )
 )
 if "%USE_UV%"=="1" (
-    uv sync
+    uv sync --python "%PYTHON_CMD%" --inexact
     if errorlevel 1 (
         echo [WARN] uv sync failed. Falling back to pip.
         "%PYTHON_CMD%" -m pip install -e .
@@ -121,7 +120,7 @@ echo [6/7] Checking application configuration...
 if errorlevel 1 (
     echo [WARN] Config/import check failed. Attempting dependency recovery...
     if "%USE_UV%"=="1" (
-        uv sync
+        uv sync --python "%PYTHON_CMD%" --inexact
         if errorlevel 1 "%PYTHON_CMD%" -m pip install -e .
     ) else (
         "%PYTHON_CMD%" -m pip install -e .
@@ -164,7 +163,7 @@ REM Start DuckDuckGo Search MCP Server (port 8107)
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Start-Process -FilePath '%PYTHON_CMD%' -ArgumentList '-m','mcp_servers.ddg_server' -RedirectStandardOutput 'logs\mcp\ddg_!MCP_TS!.log' -RedirectStandardError 'logs\mcp\ddg_err_!MCP_TS!.log' -WindowStyle Hidden -PassThru; Set-Content -Path 'mcp_ddg.pid' -Value $p.Id -NoNewline -Encoding ascii"
 echo [INFO] DuckDuckGo Search MCP Server starting on http://127.0.0.1:8107/mcp
 
-timeout /t 3 /nobreak >nul
+powershell -NoProfile -Command "Start-Sleep -Seconds 3"
 echo [OK] MCP services started (5 servers).
 echo.
 
@@ -184,8 +183,8 @@ echo [INFO] Waiting for API startup...
 set "ATTEMPTS=0"
 :health_loop
 set /a ATTEMPTS+=1
-if !ATTEMPTS! GTR 30 (
-    echo [WARN] API did not become healthy within 30 seconds.
+if !ATTEMPTS! GTR 480 (
+    echo [WARN] API did not become healthy within 480 seconds.
     echo.
     echo [INFO] --- Recent !SERVER_LOG! ^(last 30 lines^) ---
     if exist "!SERVER_LOG!" (
@@ -204,7 +203,7 @@ if !ATTEMPTS! GTR 30 (
 )
 curl -s http://localhost:9983/api/health >nul 2>&1
 if errorlevel 1 (
-    timeout /t 1 /nobreak >nul
+    powershell -NoProfile -Command "Start-Sleep -Seconds 1"
     goto :health_loop
 )
 echo [OK] FastAPI is healthy (ready in !ATTEMPTS!s).
@@ -228,7 +227,8 @@ echo.
 echo Live tail:   powershell -NoProfile -Command "Get-Content -Path '!SERVER_LOG!' -Wait -Tail 80 -Encoding UTF8"
 echo Stop:        stop-windows.bat
 echo.
-echo [NOTE] Knowledge base API must be reachable at the configured internal addresses.
+echo Retrieval:    http://localhost:9983/static/retrieval.html
+echo KB status:    http://localhost:9983/api/kb/status
 echo [NOTE] MCP services (AIOps) are started automatically ^(5 servers^):
 echo   CLS     - http://127.0.0.1:8103/mcp  ^(log query^)
 echo   Monitor - http://127.0.0.1:8104/mcp  ^(metrics ^& service info^)
