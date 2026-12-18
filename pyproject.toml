@@ -40,6 +40,8 @@ dependencies = [
     "onnxruntime>=1.32.0",
     "tokenizers>=0.20,<1",
     "setuptools<81",
+    "qrcode>=8.2",
+    "pywin32>=306; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

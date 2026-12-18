@@ -15,6 +15,10 @@
 
 详见 [架构与维护](docs/RAG_ARCHITECTURE.md)、[接口](docs/RAG_API.md)、[实测结果](docs/RAG_EVALUATION.md)。
 
+## 个人微信 ClawBot
+
+Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。默认双库，单发 /agent 切换多 Agent，/rag 切回。详见 [微信接入与隐私](docs/WEIXIN.md)。
+
 ## 联网搜索 MCP
 
 本机 8107 端口保留 ddg 连接名与 web_search、web_search_suggest 两个工具。AIOps 和多 Agent 的 Researcher 可以使用，普通 RAG 聊天未绑定搜索工具。参见 [工具清单](docs/MCP_STATUS.md)。
