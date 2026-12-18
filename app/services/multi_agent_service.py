@@ -12,6 +12,7 @@
 
 from collections.abc import AsyncGenerator
 from typing import Any
+from uuid import uuid4
 
 from langgraph.graph import END
 from loguru import logger
@@ -73,7 +74,10 @@ class MultiAgentService:
                 "next": "",
             }
 
-            config_dict = {"configurable": {"thread_id": session_id}}
+            # Worker results use an append reducer. Isolate each run from old evidence.
+            config_dict = {"configurable": {"thread_id": f"{session_id}:{uuid4().hex}"}}
+            final_report = ""
+            worker_results = []
 
             # 流式执行图
             async for event in self.graph.astream(
@@ -83,18 +87,11 @@ class MultiAgentService:
                     logger.info(f"[多Agent] 节点 '{node_name}' 输出事件")
 
                     if node_name == _NODE_SUPERVISOR:
+                        final_report = node_output.get("final_report") or final_report
                         yield self._format_supervisor_event(node_output)
                     elif node_name in _NODE_WORKERS:
+                        worker_results.extend(node_output.get("worker_results", []))
                         yield self._format_worker_event(node_name, node_output)
-
-            # 获取最终状态
-            final_state = self.graph.get_state(config_dict)
-            final_report = ""
-            worker_results: list = []
-
-            if final_state and final_state.values:
-                final_report = final_state.values.get("final_report", "")
-                worker_results = final_state.values.get("worker_results", [])
 
             # 持久化：存为 multi_agent 格式，前端按 type==='multi_agent' 还原执行流程
             try:

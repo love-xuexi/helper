@@ -5,7 +5,7 @@ Supervisor-Worker 模式的状态结构。
 """
 
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 
 class WorkerResult(TypedDict):
@@ -14,6 +14,8 @@ class WorkerResult(TypedDict):
     worker: str  # "researcher" / "analyst" / "executor" / "writer"
     subtask: str  # Supervisor 分配的子任务描述
     result: str  # Worker 返回的结果摘要
+    evidence: NotRequired[list[str]]
+    calls: NotRequired[list[str]]
 
 
 class SupervisorDecision(TypedDict):

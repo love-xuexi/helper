@@ -21,6 +21,10 @@
 
 Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。新增受邀人时双击 manage-weixin.bat，选择 1，管理员先扫码实名授权，受邀人再扫绑定码。各账号独立私聊，共享知识库、工具和费用。默认双库，单发 /agent 切换多 Agent，/rag 切回。详见 [微信接入与隐私](docs/WEIXIN.md)。
 
+## 多 Agent 回答
+
+微信 /agent 只取最终答案。简单实时热搜优先读取百度榜单，其他联网任务使用搜索工具；关闭 WEB_SEARCH_ENABLED 同时关闭榜单直查。详见 [问题分析与验收](docs/AGENT_ANSWERS.md)。
+
 ## 联网搜索 MCP
 
 本机 8107 端口保留 ddg 连接名与 web_search、web_search_suggest 两个工具。AIOps 和多 Agent 的 Researcher 可以使用，普通 RAG 聊天未绑定搜索工具。参见 [工具清单](docs/MCP_STATUS.md)。

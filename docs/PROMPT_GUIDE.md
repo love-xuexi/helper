@@ -2,12 +2,12 @@
 
 ## 现状
 
-[现行提示词原文](PROMPT_SNAPSHOT.md) 收录 11 处静态模板。当前没有读取 AGENTS.md 的运行时逻辑。[运行规则草案](AGENTS.template.md) 仅供评审。
+[修复前提示词快照](PROMPT_SNAPSHOT.md) 收录 11 处静态模板。当前没有读取 AGENTS.md 的运行时逻辑。[运行规则草案](AGENTS.template.md) 仅供评审。
 
 | 入口 | 实际行为 | 改造注意事项 |
 |---|---|---|
 | Web 普通聊天与微信默认 | RagAgentService 创建无工具 Agent。检索结果与问题拼入 HumanMessage，模型调用前清理历史检索片段 | 保留选库、空库与引用编号语义。微信和网页仅在展示层区分 |
-| 微信 /agent 与多 Agent API | Supervisor 选择四种 Worker 或 FINISH。已有 Writer 结果直接返回，否则调用兜底报告模板 | Worker 默认只收到子任务。调度器与兜底报告使用每轮前 500 字。补传授权范围内的结构化证据和 URL，避免截断或依赖调度器转述 |
+| 微信 /agent 与多 Agent API | Supervisor 选择四种 Worker 或 FINISH。通过统一回答模板处理 Writer 和其他 Worker 结果 | Worker 默认只收到子任务。调度器与兜底报告使用每轮前 500 字。补传授权范围内的结构化证据和 URL，避免截断或依赖调度器转述 |
 | 单 Agent 运维 API | Planner、Executor、Replanner 和最终回复模板独立运行 | 保留 Plan、Act、Response 的 schema；把运维报告要求限制在运维任务 |
 
 ## 目标结构（建议）
