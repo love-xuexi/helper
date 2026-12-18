@@ -335,9 +335,55 @@
             <button data-tab="feedbacks" onclick="switchTab('feedbacks')">👍 反馈记录</button>
             <button data-tab="sessions" onclick="switchTab('sessions')">💬 会话列表</button>
             <button data-tab="all" onclick="switchTab('all')">📋 全部</button>
+            <button data-tab="wx" onclick="switchTab('wx');wxRefresh()">微信用户</button>
         </div>
 
         <!-- Bug列表 -->
+        <div class="tab-content" id="tab-wx">
+            <style>
+                #tab-wx {background:white;padding:22px;border-radius:14px;color:#243549}
+                #tab-wx form,#tab-wx summary {margin:14px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+                #tab-wx input,#tab-wx button {padding:8px;border-radius:7px;border:1px solid #ccd8df;background:white}
+                #tab-wx button,#tab-wx summary {cursor:pointer;color:#0365ba}
+                #tab-wx button.primary {background:#096ece;color:white}
+                #tab-wx td,#tab-wx th {padding:14px 10px;text-align:left;border-bottom:1px solid #e5ebef;white-space:nowrap}
+                #tab-wx small {display:block;color:#596e83;margin-top:5px}
+                #tab-wx dialog {margin:auto;padding:24px;border:0;border-radius:12px}
+                #tab-wx dialog::backdrop {background:#15273866}
+            </style>
+            <h2>微信用户</h2>
+            <form id="wxInvite">
+                <input name="account" required pattern="[a-z0-9_\-]{1,24}" placeholder="新用户代号" aria-label="新用户代号">
+                <button class="primary">扫码邀请</button>
+                <button type="button" onclick="wxRefresh()">刷新状态</button>
+                <span id="wxSummary"></span>
+            </form>
+            <small>代号支持 1–24 位小写英文、数字、下划线和短横线。扫码窗口在服务所在电脑弹出，第一张码仅限管理员本人扫描。</small>
+            <details>
+                <summary id="wxRates">设置估算单价</summary>
+                <form id="wxPrices">
+                    <label>输入 <input type="number" name="incoming" min="0.000001" step="any" required></label>
+                    <label>输出 <input type="number" name="outgoing" min="0.000001" step="any" required></label>
+                    元 / 百万 Token，所有模型共用，仅影响新请求
+                    <button>保存单价</button>
+                </form>
+            </details>
+            <p role="status" id="wxNotice"></p>
+            <div style="overflow:auto"><table style="width:100%;border-collapse:collapse">
+                <thead><tr><th>账号 / 最近请求</th><th>桥接进程</th><th>今日 / 累计请求</th><th>累计 Token</th><th>今日 / 累计估费</th><th>每日上限</th><th>操作</th></tr></thead>
+                <tbody id="wxRows"></tbody>
+            </table></div>
+            <small>运行状态根据本机进程锁判断，微信登录状态需发消息确认。统计自新版桥接启动后开始。估费仅含已上报且已定价的聊天模型用量，达到上限后拦截下一次请求。</small>
+            <dialog id="wxDialog"><h3 id="wxTitle"></h3>
+                <form id="wxLimits">
+                    <input type="hidden" name="account">
+                    <label>请求数 <input type="number" min="0" name="requests" required></label>
+                    <label>估费（元） <input type="number" min="0" step="any" name="budget" required></label>
+                    <button class="primary">保存</button><button type="button" onclick="this.closest('dialog').close()">取消</button>
+                </form>0 表示不限，按本机日期每日重置。
+            </dialog>
+        </div>
+        <script src="/static/wx-admin.js"></script>
         <div class="tab-content active" id="tab-bugs">
             <div class="filter-row">
                 <select id="bugStatusFilter">

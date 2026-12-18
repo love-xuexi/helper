@@ -53,7 +53,7 @@ async def chat(request: ChatRequest):
     """
     try:
         logger.info(f"[会话 {request.id}] 收到快速对话请求: {request.question}")
-        result = await rag_agent_service.query(request.question, session_id=request.id)
+        result = await rag_agent_service.query(request.question, session_id=request.id, **request.retrieval_options())
 
         return {
             "code": 200,
@@ -98,7 +98,7 @@ async def chat_stream(request: ChatRequest):
     async def event_generator():
         try:
             async for chunk in rag_agent_service.query_stream(
-                request.question, session_id=request.id
+                request.question, session_id=request.id, **request.retrieval_options()
             ):
                 chunk_type = chunk.get("type", "unknown")
                 chunk_data = chunk.get("data", None)

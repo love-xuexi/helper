@@ -2,10 +2,54 @@
 
 > 基于知识库 API 的智能问答系统，支持 RAG 检索、引用来源标注、反馈评价
 
+
+[个人 AI 助手迭代计划](docs/AGENT_ROADMAP.md) · 八阶段目标、当前进度与验收清单
+
+## 本地双知识库
+
+默认使用 Qdrant Local、BGE-small-zh-v1.5 和 BM25。论文与 AIOps 各 5 篇，聊天框可联合检索、单选或全部关闭。无有效命中时使用通用聊天。
+
+1. 使用 Python 3.12，保留已有 `.env`。新环境从 `.env.example` 复制，填写聊天模型 Key。独立检索不需要 Key。
+2. 运维文档位于 `aiops-docs/`，论文位于 `data/knowledge/paper/`。论文仅保存在本机，新克隆需按 [固定文件清单](app/rag/ingestion.py) 放入原文或设置 `KB_PAPER_DIR`。
+3. 双击 `start-windows.bat`。首次会下载约 95 MB 的 ONNX 权重。访问 [聊天](http://localhost:9983)、[检索测试](http://localhost:9983/static/retrieval.html) 或 [API 文档](http://localhost:9983/docs)。退出用 `stop-windows.bat`。
+
+向量化在本机完成。发送聊天请求会把问题、会话上下文和命中的片段发往配置的模型服务。调试接口能读取原文，仅在可信环境使用。
+
+详见 [架构与维护](docs/RAG_ARCHITECTURE.md)、[接口](docs/RAG_API.md)、[实测结果](docs/RAG_EVALUATION.md)。
+
+## 个人微信 ClawBot
+
+Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。新增受邀人时双击 manage-weixin.bat，选择 1，管理员先扫码实名授权，受邀人再扫绑定码。各账号独立私聊，共享知识库、工具和费用。默认双库，单发 /agent 切换多 Agent，/rag 切回。详见 [微信接入与隐私](docs/WEIXIN.md)。
+
+## 联网搜索 MCP
+
+本机 8107 端口保留 ddg 连接名与 web_search、web_search_suggest 两个工具。AIOps 和多 Agent 的 Researcher 可以使用，普通 RAG 聊天未绑定搜索工具。参见 [工具清单](docs/MCP_STATUS.md)。
+
+在 .env 填写 TAVILY_API_KEY，保存后下次调用读取，进程环境变量优先。默认走 Tavily Search API 的 basic 档，失败或缺 Key 时依次请求 Exa 和 Parallel 的远程 MCP。每次调用受 WEB_SEARCH_MAX_RESULTS 和单家 WEB_SEARCH_TIMEOUT 限制。WEB_SEARCH_PROXY 默认为本机 7897 代理，直连时留空。清空 WEB_SEARCH_FALLBACK 可禁止向备用服务发送查询。WEB_SEARCH_ENABLED=false 关闭搜索。
+
+检索词会发送到实际尝试的外部服务，勿包含密钥和内部日志。返回 source、attempts 及 results，每条包含 title、url、description。全部失败时返回空列表与 error。建议工具使用结果标题，可能产生搜索费用。region 仅保留接口兼容性。
+
+## 聊天推理强度
+
+当前 CHAT_PROVIDER=openai、CHAT_MODEL=qwen3.7-plus 时，在 .env 中设置 CHAT_REASONING_EFFORT，保存后先停止再启动服务。普通与流式请求共用配置。auto 沿用平台默认，off 发送 enable_thinking=false，low 开启思考并设置 thinking_budget=4096。low 是本项目的预算映射，详见[千问兼容接口](https://platform.qianwenai.com/docs/api-reference/chat/openai-chat)。其他模型不注入这两个参数。
+
+## 可选的千问托管知识库
+
+切换到 `KB_PROVIDER=qianwen` 时使用千问 AI 平台的 OpenAI 兼容对话接口和知识库底层检索。复制模板为 `.env`（若已存在请勿覆盖），填写 `DASHSCOPE_API_KEY`、`KB_DEFAULT_KB_IDS`；后者是千问平台知识库 ID，多个 ID 用逗号分隔。也可用 `CHAT_API_KEY`、`QIANWEN_KB_API_KEY` 分别覆盖共享 Key。按实际账号套餐检查 `CHAT_BASE_URL`、`CHAT_MODEL` 及权限，不要把 Key 提交到 Git。
+
+在[千问知识库](https://platform.qianwenai.com/docs/agent-infra/rag/getting-started/quickstart)创建知识库、上传可用文档并等待导入完成，复制知识库 ID。检索调用[底层检索接口](https://platform.qianwenai.com/docs/agent-infra/rag/integration/third-party)，直接返回召回结果，本层不做重排；`KB_TOP_K` 和 `KB_SIMILARITY_THRESHOLD` 控制本地结果数量和阈值。多个库分别查询后按返回分数合并，跨库分数未必可比。
+
+当前已适配检索、知识库列表、文档列表；应用内文件上传尚未迁移，请在平台控制台导入。旧 FAQ 和按 ID 检索不支持。知识库或模型缺配置时不能进行真实问答；RAG 检索失败时现有逻辑会降级为空上下文，需查看服务日志和 `/api/health`。运维 MCP 仍为本地演示服务，与千问知识库迁移无关。
+
+Windows 可使用 Python 3.12 建立环境：`C:\Users\GUDGA\AppData\Local\Programs\Python\Python312\python.exe -m venv .venv`，安装 uv 后用 `uv sync --locked --extra dev --python C:\Users\GUDGA\AppData\Local\Programs\Python\Python312\python.exe` 同步锁定依赖，然后运行 `.\.venv\Scripts\python.exe -m app.run_server`。浏览器访问 `http://127.0.0.1:9983`。完整功能还需可用的模型、知识库、依赖和网络。
+
+
+> 下方原有配置和接口说明部分仍描述旧版内网知识库，本地模式以顶部双知识库说明为准；尚未迁移的上传接口请勿使用。
+
 ## ✨ 核心特性
 
 - 🤖 **智能问答** - 调用知识库 API 完成混合语义检索，LLM 基于检索结果生成回答
-- 📎 **引用标注** - 每条回答附带引用来源（文档名称、片段ID、相似度），可溯源核实，减少幻觉
+- 📎 **引用标注** - 检索命中时附带引用来源（文档名称、片段ID、相似度），可溯源核实，减少幻觉
 - 👍 **反馈评价** - 点赞/不喜欢按钮 + 结构化负反馈收集（回答不准确、文档已过时等），反馈数据入库
 - 🐞 **Bug 上报** - 支持分类上报 Bug（检索问题/生成问题/模型配置问题/其他），可上传附件，关联会话上下文
 - 📊 **管理后台** - 可视化管理页面，查看 Bug 列表、反馈记录、会话历史，支持 Bug 状态管理
@@ -29,7 +73,7 @@
 用户可点赞/不喜欢 → 反馈数据存入 SQLite
 ```
 
-**与旧版区别**：不再需要本地 Milvus 向量库、Embedding 服务、Rerank 服务，RAG 检索直接调用内网知识库 API。
+**与旧版区别**：不再需要本地 Milvus 向量库、Embedding 服务、Rerank 服务，本地模式在应用内运行向量检索。
 
 ## 🚀 快速开始
 
@@ -250,10 +294,10 @@ helper/
 
 ### 1. 智能问答与多模态检索
 
-- **混合语义检索**：调用知识库 API 完成向量检索 + 关键词检索 + 重排，返回最相关的 3-5 条片段
-- **多源异构解析**：知识库平台支持 PDF、Word、Excel、图片等多种格式
+- **混合语义检索**：默认使用向量与关键词检索，通过 RRF 合并候选，取前 5 条，预留重排接口
+- **多源异构解析**：托管知识库平台支持 PDF、Word、Excel、图片等多种格式
 - **上下文管理**：保留最近 3-5 轮对话历史，支持多轮问答
-- **结构化答案生成**：AI 基于检索文档生成回答，强制要求附带引用来源 [1][2]，无答案时回答"根据现有知识库无法回答"
+- **结构化答案生成**：AI 基于检索文档生成回答，强制要求附带引用来源 [1][2]，未命中时允许通用回答
 
 ### 2. 精细化反馈与评价系统
 
@@ -320,3 +364,9 @@ sqlite3 data/feedback.db "SELECT rating, COUNT(*) FROM feedback GROUP BY rating;
 ## 📄 许可证
 
 MIT License
+
+## 微信用户管理
+
+升级后停止旧微信桥接及主服务，依次运行 start-windows.bat、start-weixin.bat。打开 [本机管理后台](http://localhost:9983/admin) 的「微信用户」，可查看已有账号、邀请朋友、启停受邀账号、查看请求与 Token、设置每日次数和估费上限。保留 manage-weixin.bat。请先阅读[计费范围和隐私说明](docs/WEIXIN.md#微信用户后台)。
+
+- `start-weixin.bat` 在后台启动并释放终端，启动提示仅表示进程已创建。本人日志追加到 `data/weixin/bridge.log`，受邀账号仍使用各自日志。登录失效时运行 `start-weixin.bat --login`，扫码窗口仍会弹出。停止全部桥接用 `stop-weixin.bat`。

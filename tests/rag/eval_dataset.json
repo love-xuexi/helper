@@ -1,0 +1,177 @@
+[
+  {
+    "query": "BNRM 如何缓解 Reward Hacking？",
+    "expected": [
+      "1-BNRM_精读.md"
+    ]
+  },
+  {
+    "query": "贝叶斯非负奖励模型的原理",
+    "expected": [
+      "1-BNRM_精读.md"
+    ]
+  },
+  {
+    "query": "Inference-Time Reward Hacking 的实验",
+    "expected": [
+      "2-Inference-Time_Reward_Hacking_精读.md"
+    ]
+  },
+  {
+    "query": "推理时奖励黑客现象",
+    "expected": [
+      "2-Inference-Time_Reward_Hacking_精读.md"
+    ]
+  },
+  {
+    "query": "Reward Under Attack 研究什么",
+    "expected": [
+      "4-Reward_Under_Attack_精读.md"
+    ]
+  },
+  {
+    "query": "奖励模型的对抗攻击",
+    "expected": [
+      "4-Reward_Under_Attack_精读.md"
+    ]
+  },
+  {
+    "query": "NormBT 的核心思想是什么？",
+    "expected": [
+      "5-NormBT_精读.md"
+    ]
+  },
+  {
+    "query": "NormBT 如何归一化奖励？",
+    "expected": [
+      "5-NormBT_精读.md"
+    ]
+  },
+  {
+    "query": "GenPRM 如何进行过程奖励建模？",
+    "expected": [
+      "8-GenPRM_精读.md"
+    ]
+  },
+  {
+    "query": "GenPRM 训练数据",
+    "expected": [
+      "8-GenPRM_精读.md"
+    ]
+  },
+  {
+    "query": "CPU 使用率达到 95% 怎么排查？",
+    "expected": [
+      "cpu_high_usage.md"
+    ]
+  },
+  {
+    "query": "服务器处理器占用过高",
+    "expected": [
+      "cpu_high_usage.md"
+    ]
+  },
+  {
+    "query": "服务器磁盘空间不足如何处理？",
+    "expected": [
+      "disk_high_usage.md"
+    ]
+  },
+  {
+    "query": "磁盘使用率告警",
+    "expected": [
+      "disk_high_usage.md"
+    ]
+  },
+  {
+    "query": "内存泄漏如何排查",
+    "expected": [
+      "memory_high_usage.md"
+    ]
+  },
+  {
+    "query": "内存使用率过高",
+    "expected": [
+      "memory_high_usage.md"
+    ]
+  },
+  {
+    "query": "服务不可用怎么排查",
+    "expected": [
+      "service_unavailable.md"
+    ]
+  },
+  {
+    "query": "服务无法访问",
+    "expected": [
+      "service_unavailable.md"
+    ]
+  },
+  {
+    "query": "请求响应时间突然增加怎么办？",
+    "expected": [
+      "slow_response.md"
+    ]
+  },
+  {
+    "query": "响应慢怎么定位",
+    "expected": [
+      "slow_response.md"
+    ]
+  },
+  {
+    "query": "BNRM 和 NormBT 有什么区别？",
+    "expected": [
+      "1-BNRM_精读.md",
+      "5-NormBT_精读.md"
+    ]
+  },
+  {
+    "query": "磁盘和内存使用率过高",
+    "expected": [
+      "disk_high_usage.md",
+      "memory_high_usage.md"
+    ]
+  },
+  {
+    "query": "CPU 和内存告警",
+    "expected": [
+      "cpu_high_usage.md",
+      "memory_high_usage.md"
+    ]
+  },
+  {
+    "query": "GenPRM 和 NormBT",
+    "expected": [
+      "8-GenPRM_精读.md",
+      "5-NormBT_精读.md"
+    ]
+  },
+  {
+    "query": "服务不可用与响应慢",
+    "expected": [
+      "service_unavailable.md",
+      "slow_response.md"
+    ]
+  },
+  {
+    "query": "什么是快速排序？",
+    "expected": []
+  },
+  {
+    "query": "北京明天会下雨吗",
+    "expected": []
+  },
+  {
+    "query": "你好",
+    "expected": []
+  },
+  {
+    "query": "帮我写一个 Python 函数",
+    "expected": []
+  },
+  {
+    "query": "红烧肉怎么做",
+    "expected": []
+  }
+]

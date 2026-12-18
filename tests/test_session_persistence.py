@@ -80,6 +80,9 @@ def test_postgres_backend_initializes_async_checkpointer(monkeypatch):
             return DummyAsyncContext()
 
     class DummyCursor:
+        def fetchone(self):
+            return ("user_id",)
+
         def __enter__(self):
             return self
 

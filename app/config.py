@@ -3,7 +3,7 @@
 使用 Pydantic Settings 实现类型安全的配置管理
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -35,10 +35,11 @@ class Settings(BaseSettings):
     chat_api_key: str = ""
     chat_base_url: str = ""
     chat_model: str = ""
+    chat_reasoning_effort: Literal["auto", "off", "low"] = "auto"
     embedding_api_key: str = ""
     embedding_base_url: str = ""
     embedding_model: str = ""
-    embedding_dimensions: int = 1024
+    embedding_dimensions: int = 512
     embedding_encoding_format: str = "float"
     embedding_max_tokens: int = 8192
     embedding_token_safety_margin: int = 128
@@ -63,6 +64,20 @@ class Settings(BaseSettings):
     postgres_pool_max_size: int = 5
     postgres_connect_timeout_seconds: float = 10.0
 
+    kb_provider: str = "local"
+    kb_default_ids: str = "paper,aiops"
+    kb_paper_dir: str = "data/knowledge/paper"
+    kb_aiops_dir: str = "aiops-docs"
+    kb_retrieval_mode: str = "hybrid"
+    kb_fetch_k: int = 20
+    kb_rrf_k: int = 60
+    qdrant_path: str = "data/qdrant"
+    embedding_batch_size: int = 16
+    embedding_device: str = "cpu"
+    rerank_top_k: int = 5
+    qianwen_kb_base_url: str = "https://maas.qianwenaiapi.com"
+    qianwen_kb_api_key: str = ""
+
     # ---- 知识库 API 配置（内网接口，RAG 检索直接调用） ----
     # 文档检索/上传地址（端口 5353）
     kb_retrieval_base_url: str = "http://10.8.192.79:5353"
@@ -71,7 +86,7 @@ class Settings(BaseSettings):
     # FAQ 检索地址（端口 6000）
     kb_faq_base_url: str = "http://10.8.192.79:6000"
     # 统一鉴权 Token
-    kb_api_token: str = "kbmp-i94DZSu3_pUMxcA0seYAe-Hcod3_EJRf"
+    kb_api_token: str = ""
     # 文档检索用的 botcode
     kb_botcode: str = "25d4c12e46834cc39bc211b84a9b2462"
     # FAQ 检索用的 botcode
@@ -106,7 +121,7 @@ class Settings(BaseSettings):
     rag_model: str = ""  # 使用快速响应模型，不带扩展思考
 
     # Rerank 配置
-    rerank_enabled: bool = True
+    rerank_enabled: bool = False
     rerank_model: str = "BAAI/bge-reranker-v2-m3"
     rerank_api_key: str = ""
     rerank_base_url: str = ""

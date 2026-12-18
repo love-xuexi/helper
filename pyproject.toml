@@ -34,6 +34,14 @@ dependencies = [
     "fastmcp>=2.14.0",
     "langchain-qwq>=0.3.4",
     "duckduckgo-search>=8.1.1",
+    "qdrant-client>=1.20.1",
+    "rank-bm25>=0.2.2",
+    "jieba>=0.42.1",
+    "onnxruntime>=1.32.0",
+    "tokenizers>=0.20,<1",
+    "setuptools<81",
+    "qrcode>=8.2",
+    "pywin32>=306; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

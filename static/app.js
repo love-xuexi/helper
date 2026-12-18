@@ -10,12 +10,37 @@
  */
 
 class SmartQAApp {
+    selectedScope() {
+        return Array.from(document.querySelectorAll('#ragScope input:checked'), el => el.value);
+    }
+    restoreScope() {
+        const key = 'ragScope:' + this.sessionId;
+        const selected = JSON.parse(localStorage.getItem(key) || '["paper","aiops"]');
+        const update = () => {
+            const ids = this.selectedScope();
+            localStorage.setItem(key, JSON.stringify(ids));
+            document.getElementById('ragState').textContent = ids.length ? (this.ragWarning || '') : '纯模型聊天';
+        };
+        document.querySelectorAll('#ragScope input').forEach(el => {
+            el.checked = selected.includes(el.value);
+            el.onchange = update;
+        });
+        update();
+    }
     constructor() {
+        fetch('/api/kb/status').then(r => r.json()).then(({data}) => {
+            if (!data.length) {document.querySelector('#ragScope').hidden = true; return;}
+            document.querySelectorAll('#uploadFileItem,.kb-upload-section').forEach(el => el.style.display='none');
+            this.ragWarning = data.filter(k => k.status !== 'ready').map(k => k.name + (k.status === 'failed' ? ' 不可用' : ' 仅关键词检索')).join(' · ');
+            this.restoreScope();
+        }).catch(() => {});
+
         this.apiBaseUrl = '/api';
         this.currentMode = 'stream'; // 'quick' 或 'stream'
         this.agentMode = false; // false=Chat 模式（RAG 问答），true=Agent 模式（AIOps Plan-Execute-Replan）
         this.mode = 'chat'; // 'chat' | 'agent' | 'multi-agent'
         this.sessionId = this.generateSessionId();
+        this.restoreScope();
         this.isStreaming = false;
         this.currentChatHistory = [];
         this.chatHistories = this.loadChatHistories();
@@ -407,6 +432,7 @@ class SmartQAApp {
             this.chatMessages.querySelectorAll('.message').forEach(el => el.remove());
         }
         this.sessionId = this.generateSessionId();
+        this.restoreScope();
         this.updateUI();
         this.checkAndSetCentered();
         this.renderChatHistory();
@@ -697,6 +723,7 @@ class SmartQAApp {
         }
 
         this.sessionId = history.id;
+        this.restoreScope();
         this.isCurrentChatFromHistory = true;
 
         if (this.chatMessages) {
@@ -750,6 +777,7 @@ class SmartQAApp {
                         this.clearMessages();
                     }
                     this.sessionId = this.generateSessionId();
+        this.restoreScope();
                     this.checkAndSetCentered();
                 }
                 this.showNotification('会话已清空', 'success');
@@ -1662,7 +1690,7 @@ class SmartQAApp {
             const response = await fetch(`${this.apiBaseUrl}/chat_stream`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ Id: this.sessionId, Question: message }),
+                body: JSON.stringify({ Id: this.sessionId, Question: message, kb_ids: this.selectedScope() }),
                 signal: this.abortController.signal,
             });
 
@@ -1947,7 +1975,7 @@ class SmartQAApp {
             citationItem.innerHTML = `
                 <div class="citation-index">${citation.index}</div>
                 <div class="citation-body">
-                    <div class="citation-document">${this.escapeHtml(citation.document || '未知文档')}</div>
+                    <div class="citation-document">${this.escapeHtml([citation.document || '未知文档', citation.section].filter(Boolean).join(' · '))}</div>
                     <div class="citation-preview">${this.escapeHtml(citation.content_preview || '')}</div>
                     <div class="citation-meta">相似度: ${(citation.similarity * 100).toFixed(1)}% · ID: ${this.escapeHtml(citation.id || '')}</div>
                 </div>
@@ -1986,7 +2014,7 @@ class SmartQAApp {
         card.innerHTML = `
             <div class="reference-card-header">
                 <div class="reference-index">${this.escapeHtml(String(citation.index || ''))}</div>
-                <div class="reference-document">${this.escapeHtml(citation.document || '未知文档')}</div>
+                <div class="reference-document">${this.escapeHtml([citation.document || '未知文档', citation.section].filter(Boolean).join(' · '))}</div>
             </div>
             <div class="reference-content">${this.escapeHtml(content)}</div>
             <div class="reference-meta">相似度: ${((citation.similarity || 0) * 100).toFixed(1)}% · ID: ${this.escapeHtml(citation.id || '')}</div>
@@ -1995,7 +2023,7 @@ class SmartQAApp {
 
         // 标题展示当前查看的文档名
         if (this.referencesCount) {
-            this.referencesCount.textContent = `· ${citation.document || '未知文档'}`;
+            this.referencesCount.textContent = `· ${[citation.document || '未知文档', citation.section].filter(Boolean).join(' · ')}`;
         }
 
         this.referencesSidebar.classList.add('open');

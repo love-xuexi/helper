@@ -21,10 +21,12 @@ from app.api import (
     file,
     health,
 )
+from app.api.wx_admin import router as wx_router
 from app.config import config
 from app.core.session_persistence import session_persistence_manager
 from app.services.bug_service import bug_service
 from app.services.feedback_service import feedback_service
+from app.wx_callback import UsageContext
 
 
 @asynccontextmanager
@@ -55,7 +57,16 @@ async def lifespan(app: FastAPI):
 
     logger.info("=" * 60)
 
-    yield
+    if config.kb_provider.lower()=="local":
+        import asyncio
+
+        from app.rag.manager import manager
+        await asyncio.to_thread(manager.start)
+    try:
+        yield
+    finally:
+        if config.kb_provider.lower()=="local":
+            manager.close()
 
     # 关闭时执行
     logger.info("[SessionPersistence] 正在关闭会话持久化...")
@@ -70,6 +81,10 @@ app = FastAPI(
     description="基于知识库 API 的知识中台提效助手，支持 RAG 检索、引用标注、反馈评价",
     lifespan=lifespan,
 )
+
+
+app.include_router(wx_router)
+app.add_middleware(UsageContext)
 
 # 配置 CORS
 app.add_middleware(

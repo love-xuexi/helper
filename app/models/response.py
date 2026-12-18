@@ -22,6 +22,8 @@ class Citation(BaseModel):
     id: str = Field(..., description="片段 ID")
     document: str = Field(..., description="来源文档名称")
     similarity: float = Field(..., description="相似度")
+    section: str = ""
+    kb_id: str = ""
     content_preview: str = Field("", description="内容预览")
     content: str = Field("", description="片段完整内容")
 
