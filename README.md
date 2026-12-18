@@ -19,7 +19,7 @@
 
 ## 个人微信 ClawBot
 
-Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。默认双库，单发 /agent 切换多 Agent，/rag 切回。详见 [微信接入与隐私](docs/WEIXIN.md)。
+Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。新增受邀人时双击 manage-weixin.bat，选择 1，管理员先扫码实名授权，受邀人再扫绑定码。各账号独立私聊，共享知识库、工具和费用。默认双库，单发 /agent 切换多 Agent，/rag 切回。详见 [微信接入与隐私](docs/WEIXIN.md)。
 
 ## 联网搜索 MCP
 

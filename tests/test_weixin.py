@@ -71,3 +71,64 @@ def test_windows_storage(tmp_path, monkeypatch):
     wx.save({"token": "private-test-value"})
     assert b"private-test-value" not in f.read_bytes()
     assert wx.load()["token"] == "private-test-value"
+
+
+def test_guest_authorization():
+    steps = []
+
+    def reply(req):
+        steps.append(req.url.params["step"])
+        if steps[-1] == "get_auth_url":
+            data = dict(
+                bot_spam_ticket="a" * 32,
+                auth_url="https://liteapp.weixin.qq.com/auth",
+                expire_time=wx.time.time() + 90,
+            )
+        else:
+            assert req.url.params["bot_spam_ticket"] == "a" * 32
+            data = dict(auth_status=1)
+        return httpx.Response(200, json=dict(ret=0, data=data))
+
+    shown = []
+    with httpx.Client(transport=httpx.MockTransport(reply)) as client:
+        assert wx.authorize(client, shown.append) == "a" * 32
+    assert steps == ["get_auth_url", "query_auth_result"]
+    assert shown == ["https://liteapp.weixin.qq.com/auth"]
+
+
+def test_independent_users(tmp_path, monkeypatch):
+    pytest.importorskip("win32crypt")
+    monkeypatch.setattr(wx, "HOME", tmp_path)
+    monkeypatch.setattr(wx, "STORE", tmp_path / "session.bin")
+    wx.save(dict(owner="admin"))
+    before = wx.STORE.read_bytes()
+    for alias in ["alice", "bob"]:
+        wx.register(alias, dict(owner=alias, session=alias, mode="rag", seen=[], cursor=alias))
+    with pytest.raises(SystemExit):
+        wx.register("duplicate", dict(owner="admin"))
+    assert wx.accounts() == ["alice", "bob"]
+    with pytest.raises(ValueError):
+        wx.profile("../escape")
+    messages = []
+    monkeypatch.setattr(wx, "call", lambda *args, **kwargs: messages.append(kwargs["msg"]))
+    for alias in wx.accounts():
+        path = wx.profile(alias)
+        state = wx.load(path)
+        for sender in ["alice", "bob"]:
+            msg = dict(
+                message_type=1,
+                from_user_id=sender,
+                message_id=1,
+                context_token="ctx",
+                item_list=[
+                    dict(type=1, text_item=dict(text="/agent" if sender == "alice" else "/help"))
+                ],
+            )
+            wx.handle(None, None, state, msg, persist=lambda x, p=path: wx.save(x, p))
+    assert [x["to_user_id"] for x in messages] == ["alice", "bob"]
+    assert wx.load(wx.profile("alice"))["mode"] == "agent"
+    assert wx.load(wx.profile("bob"))["mode"] == "rag"
+    assert wx.STORE.read_bytes() == before
+    wx.profile("alice").with_suffix(".disabled").touch()
+    monkeypatch.setattr(wx.subprocess, "Popen", lambda *a, **kw: pytest.fail("disabled"))
+    wx.launch("alice")
