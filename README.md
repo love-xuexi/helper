@@ -15,6 +15,14 @@
 
 详见 [架构与维护](docs/RAG_ARCHITECTURE.md)、[接口](docs/RAG_API.md)、[实测结果](docs/RAG_EVALUATION.md)。
 
+## 联网搜索 MCP
+
+本机 8107 端口保留 ddg 连接名与 web_search、web_search_suggest 两个工具。AIOps 和多 Agent 的 Researcher 可以使用，普通 RAG 聊天未绑定搜索工具。参见 [工具清单](docs/MCP_STATUS.md)。
+
+在 .env 填写 TAVILY_API_KEY，保存后下次调用读取，进程环境变量优先。默认走 Tavily Search API 的 basic 档，失败或缺 Key 时依次请求 Exa 和 Parallel 的远程 MCP。每次调用受 WEB_SEARCH_MAX_RESULTS 和单家 WEB_SEARCH_TIMEOUT 限制。WEB_SEARCH_PROXY 默认为本机 7897 代理，直连时留空。清空 WEB_SEARCH_FALLBACK 可禁止向备用服务发送查询。WEB_SEARCH_ENABLED=false 关闭搜索。
+
+检索词会发送到实际尝试的外部服务，勿包含密钥和内部日志。返回 source、attempts 及 results，每条包含 title、url、description。全部失败时返回空列表与 error。建议工具使用结果标题，可能产生搜索费用。region 仅保留接口兼容性。
+
 ## 聊天推理强度
 
 当前 CHAT_PROVIDER=openai、CHAT_MODEL=qwen3.7-plus 时，在 .env 中设置 CHAT_REASONING_EFFORT，保存后先停止再启动服务。普通与流式请求共用配置。auto 沿用平台默认，off 发送 enable_thinking=false，low 开启思考并设置 thinking_budget=4096。low 是本项目的预算映射，详见[千问兼容接口](https://platform.qianwenai.com/docs/api-reference/chat/openai-chat)。其他模型不注入这两个参数。

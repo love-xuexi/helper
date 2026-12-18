@@ -159,9 +159,9 @@ REM Start Ops MCP Server (port 8106)
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Start-Process -FilePath '%PYTHON_CMD%' -ArgumentList '-m','mcp_servers.ops_server' -RedirectStandardOutput 'logs\mcp\ops_!MCP_TS!.log' -RedirectStandardError 'logs\mcp\ops_err_!MCP_TS!.log' -WindowStyle Hidden -PassThru; Set-Content -Path 'mcp_ops.pid' -Value $p.Id -NoNewline -Encoding ascii"
 echo [INFO] Ops MCP Server starting on http://127.0.0.1:8106/mcp
 
-REM Start DuckDuckGo Search MCP Server (port 8107)
+REM Start Web Search MCP Server (port 8107)
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Start-Process -FilePath '%PYTHON_CMD%' -ArgumentList '-m','mcp_servers.ddg_server' -RedirectStandardOutput 'logs\mcp\ddg_!MCP_TS!.log' -RedirectStandardError 'logs\mcp\ddg_err_!MCP_TS!.log' -WindowStyle Hidden -PassThru; Set-Content -Path 'mcp_ddg.pid' -Value $p.Id -NoNewline -Encoding ascii"
-echo [INFO] DuckDuckGo Search MCP Server starting on http://127.0.0.1:8107/mcp
+echo [INFO] Web Search MCP Server starting on http://127.0.0.1:8107/mcp
 
 powershell -NoProfile -Command "Start-Sleep -Seconds 3"
 echo [OK] MCP services started (5 servers).
@@ -234,7 +234,7 @@ echo   CLS     - http://127.0.0.1:8103/mcp  ^(log query^)
 echo   Monitor - http://127.0.0.1:8104/mcp  ^(metrics ^& service info^)
 echo   Alert   - http://127.0.0.1:8105/mcp  ^(alert management^)
 echo   Ops     - http://127.0.0.1:8106/mcp  ^(deploy, tickets, runbooks^)
-echo   DuckDuckGo - http://127.0.0.1:8107/mcp  ^(web search^)
+echo   Web Search - http://127.0.0.1:8107/mcp  ^(web search^)
 echo   MCP logs: logs\mcp\
 echo ====================================
 goto :done
