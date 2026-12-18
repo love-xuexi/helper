@@ -184,3 +184,10 @@ _待发布变更记录于此。_
 | ❌ | Removed | 移除功能 |
 | 🐛 | Fixed | 修复 Bug |
 | 🔒 | Security | 安全修复 |
+
+## 微信用户管理后台
+
+- /admin 新增微信用户页，沿用现有绑定、桌面扫码和 BAT 启停标记。
+- 新版桥接按账号记录请求和聊天模型上报用量，支持每日次数与估算费用限制。单价需要手动配置。升级后需重启主服务与桥接，详见 docs/WEIXIN.md。
+
+- `start-weixin.bat` 在后台启动并释放终端，启动提示仅表示进程已创建。本人日志追加到 `data/weixin/bridge.log`，受邀账号仍使用各自日志。登录失效时运行 `start-weixin.bat --login`，扫码窗口仍会弹出。停止全部桥接用 `stop-weixin.bat`。

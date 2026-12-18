@@ -362,3 +362,9 @@ sqlite3 data/feedback.db "SELECT rating, COUNT(*) FROM feedback GROUP BY rating;
 ## 📄 许可证
 
 MIT License
+
+## 微信用户管理
+
+升级后停止旧微信桥接及主服务，依次运行 start-windows.bat、start-weixin.bat。打开 [本机管理后台](http://localhost:9983/admin) 的「微信用户」，可查看已有账号、邀请朋友、启停受邀账号、查看请求与 Token、设置每日次数和估费上限。保留 manage-weixin.bat。请先阅读[计费范围和隐私说明](docs/WEIXIN.md#微信用户后台)。
+
+- `start-weixin.bat` 在后台启动并释放终端，启动提示仅表示进程已创建。本人日志追加到 `data/weixin/bridge.log`，受邀账号仍使用各自日志。登录失效时运行 `start-weixin.bat --login`，扫码窗口仍会弹出。停止全部桥接用 `stop-weixin.bat`。

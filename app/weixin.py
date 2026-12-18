@@ -170,6 +170,13 @@ def answer(api, state, text):
     mode = state["mode"]
     if cmd in ("/agent", "/rag") and question.strip():
         mode, text = cmd[1:], question.strip()
+    account = getattr(api, "wx_account", None)
+    if account:
+        from app.wx_usage import reserve
+        key = reserve(account)
+        if not key:
+            return "今日使用额度已用完，请明天再试或联系管理员。"
+        api.headers["X-WX-Request"] = key
     sid = "wx-" + state["session"] + "-" + mode
     if mode == "rag":
         result = (
@@ -255,6 +262,7 @@ def main():
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
             sys.exit("微信桥接已在运行")
+        api.wx_account = sys.argv[2] if sys.argv[1:2] == ["--guest"] and len(sys.argv) > 2 else "@owner"
         api.get("/api/health", timeout=5).raise_for_status()
         state = load() if STORE.exists() and "--login" not in sys.argv else login(client)
         print("已连接本人微信，等待私聊。Ctrl+C 停止。", flush=True)

@@ -22,6 +22,7 @@ from langchain_qwq import ChatQwen
 from loguru import logger
 
 from app.config import config
+from app.wx_callback import UsageCallback
 
 
 class ChatProvider(str, Enum):
@@ -69,6 +70,7 @@ class LLMFactory:
                 model=model,
                 temperature=temperature,
                 streaming=streaming,
+                callbacks=[UsageCallback()],
                 base_url=base_url,
                 api_key=api_key,
             )
@@ -78,6 +80,7 @@ class LLMFactory:
                 model=model,
                 temperature=temperature,
                 streaming=streaming,
+                callbacks=[UsageCallback()],
                 api_base=base_url,
                 api_key=api_key,
             )
@@ -92,10 +95,12 @@ class LLMFactory:
                 extra_body = {"enable_thinking": True, "thinking_budget": 4096}
 
         return ChatOpenAI(
+            stream_usage=True,
             extra_body=extra_body,
             model=model,
             temperature=temperature,
             streaming=streaming,
+            callbacks=[UsageCallback()],
             base_url=base_url,
             api_key=api_key,
         )
