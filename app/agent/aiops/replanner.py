@@ -24,6 +24,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from app.agent.mcp_client import get_mcp_client_with_retry
+from app.services.completion import current
 from app.core.llm_factory import llm_factory
 from app.tools import get_current_time, retrieve_knowledge
 
@@ -191,6 +192,8 @@ async def replanner(state: PlanExecuteState) -> dict[str, Any]:
     # 如果 planner/replanner 一直追加步骤，最多执行 MAX_STEPS 次后强制生成报告。
     MAX_STEPS = 8
     if len(past_steps) >= MAX_STEPS:
+        if goal := current.get():
+            goal.exhausted = True
         logger.warning(
             f"已执行 {len(past_steps)} 个步骤，超过最大限制 {MAX_STEPS}，强制生成最终响应"
         )

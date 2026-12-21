@@ -33,8 +33,9 @@ async def diagnose_stream(request: AIOpsRequest):
             answer = result["answer"]
             report = {"type": "report", "stage": "final_report", "report": answer}
             terminal = {"type": "complete", "stage": "complete", "response": answer}
+            terminal.update({k: result[k] for k in ("status", "stop_reason", "missing", "task_id")})
             if not task:
-                terminal["diagnosis"] = {"status": "completed", "report": answer}
+                terminal["diagnosis"] = {"status": result["status"], "report": answer}
             for item in (report, terminal):
                 yield {"event": "message", "data": json.dumps(item, ensure_ascii=False)}
         except Exception as e:

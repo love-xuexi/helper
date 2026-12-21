@@ -9,6 +9,10 @@
 
 [微信附件处理与成果交付计划](docs/WEIXIN_TASK_PLAN.md) · 从 PDF 精读到 Word 回传，含隔离、补领和后台任务（待实施）
 
+## 任务完成判定
+
+统一入口返回任务状态与缺项。查找指定篇数的论文时，助手会使用已有来源定向补查。详见 [A3 任务完成判定与限制](docs/TASK_COMPLETION.md)。
+
 ## 自动路由
 
 Web 和微信共用 POST /api/chat，无需选择模式。默认本地规则，可选 ROUTER_MODEL。实时信息类问题可能触发联网搜索，详情见[自动路由与隐私边界](docs/AUTOMATIC_ENTRY.md)。

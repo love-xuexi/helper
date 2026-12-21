@@ -11,12 +11,14 @@ from pydantic import BaseModel
 
 from app.config import config
 from app.core.llm_factory import llm_factory
+from app.core.session_persistence import session_persistence_manager
 from app.models.request import ChatRequest
-from app.rag.agentic import RetrievalRun, allowed, current_run
+from app.rag.agentic import LOCAL, RetrievalRun, allowed, current_run
 from app.services.aiops_service import aiops_service
+from app.services.completion import FILE, Task, current, paper_count
 from app.services.multi_agent_service import multi_agent_service
 from app.services.rag_agent_service import rag_agent_service
-from app.tools.knowledge_tool import agent_kbs
+from app.tools.knowledge_tool import agent_kbs, retrieve_knowledge
 
 
 class Decision(BaseModel):
@@ -45,6 +47,8 @@ async def choose(request: ChatRequest):
         re.I,
     ):
         return "multi"
+    if paper_count(text):
+        return "multi"
     if re.search(
         r"先.+再|分步执行|分析.*告警|故障诊断|诊断.*系统|逐步排查|诊断.*(故障|告警|服务)|分析当前系统告警|排查.*日志",
         text,
@@ -72,8 +76,82 @@ async def choose(request: ChatRequest):
         return "chat"
 
 
+def record(task, request, citations):
+    store = session_persistence_manager.sqlite_store
+    if store:
+        try:
+            store.record_task(
+                request.id,
+                task.fields(),
+                {
+                    "goal": request.question,
+                    "scope": request.kb_ids,
+                    "papers": task.count,
+                    "documents": [doc for _, _, doc in task.docs],
+                    "attempts": task.attempts,
+                    "sources": [c.get("id") for c in citations] + list(task.sources),
+                },
+            )
+        except Exception as exc:
+            logger.warning("任务状态保存失败 {}", type(exc).__name__)
+
+
 async def events(request: ChatRequest):
+    task = Task(request.question)
+    try:
+        buffered = bool(task.live or task.count or task.docs or task.require_web)
+        if FILE.search(request.question):
+            task.stop("blocked", "unsupported_delivery", "文件生成与投递")
+            answer = "目前无法生成并发送附件。可以改为在对话中提供正文。"
+            session_persistence_manager.upsert_chat_session(
+                session_id=request.id, question=request.question, answer=answer
+            )
+            data = {"answer": answer, "citations": [], "message_id": f"msg_{task.task_id}"}
+        else:
+            # Do not stream unverified claims before the evidence check.
+            incoming = request.model_copy(update={"stream": False}) if buffered else request
+            async for item in _execute(incoming, task):
+                if item["type"] == "error":
+                    raise RuntimeError("模型执行失败")
+                if item["type"] == "done":
+                    data = item["data"]
+                    break
+                yield item
+            else:
+                raise RuntimeError("未收到最终回复")
+            data["answer"] = task.check(data["answer"], data["citations"])
+        data.update(task.fields())
+        record(task, request, data["citations"])
+        if request.stream and (FILE.search(request.question) or buffered):
+            if data["citations"]:
+                yield {"type": "search_results", "data": data["citations"]}
+            yield {"type": "content", "data": data["answer"]}
+        yield {"type": "done", "data": data}
+    except (asyncio.CancelledError, GeneratorExit):
+        if not task.status:
+            task.stop("cancelled", "client_cancelled")
+            record(task, request, [])
+        raise
+    except Exception as exc:
+        logger.warning("任务失败 {}", type(exc).__name__)
+        task.stop("failed", "execution_error", "执行失败")
+        record(task, request, [])
+        yield {"type": "error", "data": "任务执行失败，请稍后再试。", **task.fields()}
+
+
+async def _execute(request: ChatRequest, task: Task):
     route = await choose(request)
+    if route == "chat" and (task.live or task.require_web or task.count):
+        task.stop("blocked", "restricted_tools", "当前未启用所需联网工具")
+        yield {
+            "type": "done",
+            "data": {
+                "answer": "当前请求未启用联网查询，无法核实所需资料。",
+                "message_id": f"msg_{task.task_id}",
+                "citations": [],
+            },
+        }
+        return
     question, sid = request.question, request.id
     logger.info("自动选择策略 {}", route)
     if route == "chat":
@@ -94,7 +172,11 @@ async def events(request: ChatRequest):
     token = agent_kbs.set(scope)
     run = RetrievalRun(options)
     run_token = current_run.set(run)
+    goal_token = current.set(task)
     try:
+        if task.count and LOCAL.search(question):
+            await retrieve_knowledge.ainvoke({"query": question})
+            task.notes = list(run.citations)
         async for event in service.execute(question, session_id=sid):
             if event["type"] == "error":
                 raise RuntimeError("任务执行失败，请稍后重试")
@@ -104,6 +186,7 @@ async def events(request: ChatRequest):
         else:
             raise RuntimeError("任务未返回结果")
     finally:
+        current.reset(goal_token)
         current_run.reset(run_token)
         agent_kbs.reset(token)
     if not answer:
@@ -120,6 +203,8 @@ async def events(request: ChatRequest):
 
 async def query(request: ChatRequest):
     async for item in events(request):
+        if item["type"] == "error":
+            return {**item, "answer": item["data"], "citations": [], "message_id": None}
         if item["type"] == "done":
             return item["data"]
     raise RuntimeError("未收到最终回复")

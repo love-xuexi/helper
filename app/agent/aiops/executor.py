@@ -22,6 +22,7 @@ from loguru import logger
 
 from app.agent.mcp_client import get_mcp_client_with_retry
 from app.core.llm_factory import llm_factory
+from app.services.completion import current
 from app.tools import get_current_time, retrieve_knowledge
 
 from .state import PlanExecuteState
@@ -156,6 +157,10 @@ async def executor(state: PlanExecuteState) -> dict[str, Any]:
             # 第三步：将工具结果返回给 LLM 生成最终答案
             # 工具执行结果本身通常比较原始。
             # 这里再让 LLM 基于工具结果整理成当前步骤的自然语言执行结果。
+            if goal := current.get():
+                for msg in tool_messages["messages"]:
+                    if getattr(msg, "status", "") != "error":
+                        goal.actions.append(f"{msg.name}: {str(msg.content)[:900]}")
             messages.extend(tool_messages["messages"])
             final_response = await llm_with_tools.ainvoke(messages)
             result = (

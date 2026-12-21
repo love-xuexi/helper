@@ -21,6 +21,7 @@ from app.agent.multi_agent.tool_registry import format_worker_descriptions
 from app.core.llm_factory import llm_factory
 
 from .evidence import context, text_of, usable
+from app.services.completion import current
 from .trends import CST, current_board
 
 
@@ -88,9 +89,16 @@ async def supervisor(state: dict[str, Any]) -> dict[str, Any]:
     logger.info(f"用户任务: {task}")
     logger.info(f"已完成 Worker 调用: {len(worker_results)} 次")
 
+    goal = current.get()
+    if goal and goal.count:
+        return await goal.research_step(worker_results)
+    if goal and len(worker_results)>=6:
+        goal.exhausted=True
     if not worker_results:
         answer = await current_board(task)
         if answer:
+            if goal:
+                goal.board=True
             return {"next": "FINISH", "final_report": answer}
     elif (
         worker_results[-1]["worker"] == "writer"
@@ -145,6 +153,12 @@ async def _generate_final_report(state: dict[str, Any]) -> dict[str, str]:
         llm = llm_factory.create_chat_model(temperature=0.2, streaming=False)
         answer = text_of(await llm.ainvoke(messages))
         if usable(answer):
+            if goal := current.get():
+                research_count = sum(row["worker"] == "researcher" for row in results)
+                evidence = "\n".join(item for row in results for item in row.get("evidence", []))
+                answer, query = await goal.audit(answer, evidence, len(results)<6 and research_count<2)
+                if query:
+                    return {"next":"researcher","current_subtask":"仅用 web_search 补查缺失证据："+query}
             return {"next": "FINISH", "final_report": answer}
     except Exception as exc:
         logger.warning("最终回答生成失败 {}", type(exc).__name__)

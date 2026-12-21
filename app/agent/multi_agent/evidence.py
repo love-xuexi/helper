@@ -2,6 +2,7 @@
 
 import json
 import re
+from app.services.completion import current
 
 
 def text_of(msg):
@@ -26,6 +27,8 @@ def evidence_for(msg):
                 return ""
         if not isinstance(data, dict) or data.get("source") == "mock":
             return ""
+        if task := current.get():
+            task.capture(data)
         rows = []
         for x in data.get("results") or []:
             if isinstance(x, dict) and str(x.get("url", "")).startswith(("http://", "https://")):

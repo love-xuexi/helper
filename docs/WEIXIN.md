@@ -55,3 +55,7 @@
 后台 POST /api/admin/weixin 要求本机回环连接、9983 端口的同源 HTTP 页面和 X-WX-Admin 请求头。操作包括 list、invite、start、stop、prices、limits。此检查无法隔离同机其他程序，切勿对外代理或开放服务。其他后台接口的访问范围未变。
 
 - `start-weixin.bat` 在后台启动并释放终端，启动提示仅表示进程已创建。本人日志追加到 `data/weixin/bridge.log`，受邀账号仍使用各自日志。登录失效时运行 `start-weixin.bat --login`，扫码窗口仍会弹出。停止全部桥接用 `stop-weixin.bat`。
+
+## 任务状态
+
+[任务判定与数据边界](TASK_COMPLETION.md)说明了完成状态、部分结果、审核费用和本地任务记录。微信仅展示用户可读的结果与缺项。

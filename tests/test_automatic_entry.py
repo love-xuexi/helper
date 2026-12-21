@@ -61,11 +61,12 @@ def frames(response):
 def test_protocols(routes, text, expected):
     client = TestClient(app)
     body = {"Id": "test", "Question": text, "kb_ids": ["paper"]}
-    assert client.post("/api/chat", json=body).json()["data"]["answer"] == "ok"
+    data = client.post("/api/chat", json=body).json()["data"]
+    assert data["status"] == ("blocked" if "热搜" in text else "completed")
     for path in ("/api/chat", "/api/chat_stream"):
         result = frames(client.post(path, json={**body, "stream": True}))
         assert [e["type"] for e in result] == ["content", "done"]
-        assert result[-1]["data"]["answer"] == "ok"
+        assert result[-1]["data"]["answer"] == data["answer"]
     assert routes == [(expected, "test", ["paper"])] * 3
 
 

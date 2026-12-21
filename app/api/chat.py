@@ -59,14 +59,18 @@ async def chat(request: ChatRequest):
         result = await assistant_service.query(request)
 
         return {
-            "code": 200,
-            "message": "success",
+            "code": 500 if result["status"]=="failed" else 200,
+            "message": "error" if result["status"]=="failed" else "success",
             "data": ChatResultData(
-                success=True,
+                success=result["status"] != "failed",
+                task_id=result["task_id"],
+                status=result["status"],
+                stop_reason=result["stop_reason"],
+                missing=result["missing"],
                 answer=result["answer"],
                 citations=result["citations"],
                 message_id=result["message_id"],
-                error_message=None,
+                error_message=result["answer"] if result["status"]=="failed" else None,
             ).model_dump(),
         }
 

@@ -28,6 +28,8 @@ from uuid import uuid4
 from loguru import logger
 
 from app.agent.aiops import PlanExecuteState, executor, planner, replanner
+from app.services.completion import current
+from app.rag.agentic import current_run
 from app.core.session_persistence import session_persistence_manager
 
 # 节点名称常量
@@ -203,6 +205,10 @@ class AIOpsService:
 
             # 持久化到 SQLite（chat_sessions + chat_messages）
             # Agent 模式的 assistant 消息以 JSON 存储 plan/steps/report，前端加载历史时还原执行流程。
+            if goal := current.get():
+                run = current_run.get()
+                final_response, _ = await goal.audit(final_response,"")
+                final_response = goal.check(final_response, run.citations if run else [])
             try:
                 steps_data = [
                     {"step": str(s), "result": str(r)}

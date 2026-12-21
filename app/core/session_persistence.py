@@ -192,6 +192,15 @@ class SqliteSessionStore:
             )
             conn.execute(
                 """
+                CREATE TABLE IF NOT EXISTS assistant_tasks (
+                    task_id TEXT PRIMARY KEY, session_id TEXT NOT NULL,
+                    status TEXT NOT NULL, stop_reason TEXT NOT NULL,
+                    metadata TEXT NOT NULL, created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS chat_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     session_id TEXT NOT NULL,
@@ -212,6 +221,16 @@ class SqliteSessionStore:
             )
         self._initialized = True
         logger.info(f"[SqliteSessionStore] 数据库初始化完成: {self.db_path}")
+
+    def record_task(self, session_id, outcome, metadata):
+        import json
+        with self._lock, self._get_conn() as conn:
+            conn.execute(
+                "INSERT INTO assistant_tasks VALUES (?, ?, ?, ?, ?, ?)",
+                (outcome["task_id"],session_id,outcome["status"],outcome["stop_reason"],
+                 json.dumps({**metadata,"missing":outcome["missing"]},ensure_ascii=False),
+                 datetime.now().isoformat()),
+            )
 
     def _get_conn(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
@@ -325,6 +344,7 @@ class SqliteSessionStore:
         with self._lock, self._get_conn() as conn:
             conn.execute("DELETE FROM chat_sessions WHERE session_id = ?", (session_id,))
             conn.execute("DELETE FROM chat_messages WHERE session_id = ?", (session_id,))
+            conn.execute("DELETE FROM assistant_tasks WHERE session_id = ?", (session_id,))
             conn.commit()
 
     def rename_session(self, session_id: str, title: str) -> bool:

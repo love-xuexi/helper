@@ -10,7 +10,7 @@
 {"Id":"demo","Question":"比较 BNRM 和 NormBT","kb_ids":["paper"],"stream":true,"allow_web":false}
 ```
 
-- 默认 JSON，沿用 data.answer、citations、message_id。stream 为 true 返回 SSE。普通问答逐段生成，计划执行与多 Agent 等待最终结果，发送一条 content 和一条 done。错误走 error。done 代表响应结束，任务质量验证在 A3 实现。
+- 默认 JSON，沿用 data.answer、citations、message_id。stream 为 true 返回 SSE。普通问答逐段生成，计划执行与多 Agent 等待最终结果，发送一条 content 和一条 done。错误走 error。done 代表响应结束，任务完成程度见 [A3 状态字段](TASK_COMPLETION.md)。
 - 旧 /api/chat_stream 固定 SSE。/api/aiops 忽略 multi_agent 标志，输出 report 和 complete，不再推送中间调度事件。空任务保留模拟运维诊断并附带 diagnosis.report。/api/chat 不接受空问题。
 - 当前会话 ID 用于统一展示历史。计划执行和多 Agent 各次使用独立图线程，普通对话延续原有聊天检查点。跨执行策略的追问恢复尚未实现，不合并旧模式历史。
 

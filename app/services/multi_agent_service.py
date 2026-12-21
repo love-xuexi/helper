@@ -19,6 +19,8 @@ from loguru import logger
 
 from app.agent.multi_agent import build_multi_agent_graph
 from app.agent.multi_agent.prompts import WORKER_PROFILES
+from app.services.completion import current
+from app.rag.agentic import current_run
 from app.core.session_persistence import session_persistence_manager
 
 # 节点名称（与 __init__.py 保持一致）
@@ -93,6 +95,9 @@ class MultiAgentService:
                         worker_results.extend(node_output.get("worker_results", []))
                         yield self._format_worker_event(node_name, node_output)
 
+            if goal := current.get():
+                run = current_run.get()
+                final_report = goal.check(final_report, run.citations if run else [])
             # 持久化：存为 multi_agent 格式，前端按 type==='multi_agent' 还原执行流程
             try:
                 routes = []

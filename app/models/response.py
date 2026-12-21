@@ -30,6 +30,11 @@ class Citation(BaseModel):
 
 class ChatResultData(BaseModel):
     """对话返回数据（含引用来源）"""
+    task_id: str | None = None
+    status: str = "failed"
+    stop_reason: str = "execution_error"
+    missing: list[str] = Field(default_factory=list)
+
 
     success: bool = Field(..., description="是否成功")
     answer: str | None = Field(None, description="AI 回答")
