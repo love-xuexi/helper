@@ -5,6 +5,10 @@
 
 [个人 AI 助手迭代计划](docs/AGENT_ROADMAP.md) · 八阶段目标、当前进度与验收清单
 
+[统一 Agent 入口与任务执行重构计划](docs/AGENT_REFACTOR_PLAN.md) · 自动路由、Agentic RAG、动态子任务、完成判定与代码精简（待实施）
+
+[微信附件处理与成果交付计划](docs/WEIXIN_TASK_PLAN.md) · 从 PDF 精读到 Word 回传，含隔离、补领和后台任务（待实施）
+
 ## 本地双知识库
 
 默认使用 Qdrant Local、BGE-small-zh-v1.5 和 BM25。论文与 AIOps 各 5 篇，聊天框可联合检索、单选或全部关闭。无有效命中时使用通用聊天。
