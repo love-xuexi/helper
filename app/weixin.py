@@ -17,7 +17,7 @@ HOME = Path(__file__).resolve().parents[1] / "data" / "weixin"
 STORE = HOME / "session.bin"
 BASE = "https://ilinkai.weixin.qq.com"
 HEADERS = {"iLink-App-Id": "bot", "iLink-App-ClientVersion": str(0x02040A)}
-HELP = "/agent 问题  单次多 Agent\n/agent  切换多 Agent\n/rag  返回双库\n/new  新会话\n/help  帮助"
+HELP = "直接发送问题，助手自动选择处理方式。\n/new  新会话\n/help  帮助"
 
 
 def trusted(url):
@@ -165,7 +165,6 @@ def login(client, alias=None):
                     owner=data["ilink_user_id"],
                     base=trusted(data.get("baseurl") or base),
                     session=secrets.token_hex(16),
-                    mode="rag",
                     cursor="",
                     seen=[],
                 )
@@ -223,13 +222,11 @@ def answer(api, state, text):
     if text == "/new":
         state["session"] = secrets.token_hex(16)
         return "已开启新会话"
-    if text in ("/rag", "/agent"):
-        state["mode"] = text[1:]
-        return "已切换到" + ("双库问答" if text == "/rag" else "多 Agent，可联网搜索")
-    cmd, _, question = text.partition(" ")
-    mode = state["mode"]
-    if cmd in ("/agent", "/rag") and question.strip():
-        mode, text = cmd[1:], question.strip()
+    cmd, _, rest = text.partition(" ")
+    if cmd in ("/agent", "/rag"):
+        if not rest.strip():
+            return "已自动选择处理方式，请直接发送问题。"
+        text = rest.strip()
     account = getattr(api, "wx_account", None)
     if account:
         from app.wx_usage import reserve
@@ -237,29 +234,16 @@ def answer(api, state, text):
         if not key:
             return "今日使用额度已用完，请明天再试或联系管理员。"
         api.headers["X-WX-Request"] = key
-    sid = "wx-" + state["session"] + "-" + mode
-    if mode == "rag":
-        result = (
-            api.post("/api/chat", json={"Id": sid, "Question": text, "kb_ids": ["paper", "aiops"]})
-            .raise_for_status()
-            .json()["data"]
-        )
-        if not result.get("answer"):
-            raise RuntimeError("empty answer")
-        docs = list(dict.fromkeys(x["document"] for x in result.get("citations", [])))
-        return result["answer"] + ("\n参考资料：" + "、".join(docs) if docs else "")
-    with api.stream(
-        "POST", "/api/aiops", json={"multi_agent": True, "session_id": sid, "task": text}
-    ) as response:
-        response.raise_for_status()
-        for line in response.iter_lines():
-            if line.startswith("data:"):
-                event = json.loads(line[5:])
-                if event.get("type") == "complete" and event.get("response"):
-                    return event["response"]
-                if event.get("type") == "error":
-                    break
-    raise RuntimeError("agent incomplete")
+    sid = "wx-" + state["session"]
+    result = (
+        api.post("/api/chat", json={"Id": sid, "Question": text, "kb_ids": ["paper", "aiops"]})
+        .raise_for_status()
+        .json()["data"]
+    )
+    if not result.get("answer"):
+        raise RuntimeError("empty answer")
+    docs = list(dict.fromkeys(x["document"] for x in result.get("citations", [])))
+    return result["answer"] + ("\n参考资料：" + "、".join(docs) if docs else "")
 
 
 def handle(client, api, state, msg, *, persist=None, active=lambda: True):
@@ -388,7 +372,7 @@ def manage():
                     fresh = login(client, alias)
                     if old["owner"] != fresh["owner"]:
                         sys.exit("账号不匹配，未覆盖原凭证。")
-                    fresh.update(session=old["session"], mode=old["mode"])
+                    fresh.update(session=old["session"])
                     save(fresh, path)
             else:
                 register(alias, login(client, alias))

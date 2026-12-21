@@ -10,8 +10,8 @@
 | POST | /api/knowledge-bases/{kb_id}/rebuild | 仅重建指定库，等待完成，失败返回 503 |
 | GET | /api/kb/status | 双库状态，ready、bm25_only 或 failed |
 | POST | /api/kb/retrieve | JSON 或表单检索 |
-| POST | /api/chat | 普通聊天 |
-| POST | /api/chat_stream | SSE 聊天 |
+| POST | /api/chat | [自动路由](AUTOMATIC_ENTRY.md)，默认 JSON，stream=true 返回 SSE，allow_web=false 禁用联网工具 |
+| POST | /api/chat_stream | 兼容旧客户端，固定 SSE，统一自动路由 |
 | GET | /api/health | 服务健康检查 |
 
 ## 检索

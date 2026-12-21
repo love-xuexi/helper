@@ -4,12 +4,15 @@
 当前 RAG 服务采用直接检索流程（非 Agent 工具调用），此工具保留供未来扩展使用。
 """
 
+from contextvars import ContextVar
 from typing import Any
 
 from langchain_core.tools import tool
 from loguru import logger
 
-from app.services.kb_api_client import kb_api_client, LocalKbClient
+from app.services.kb_api_client import LocalKbClient, kb_api_client
+
+agent_kbs: ContextVar[list[str] | None] = ContextVar("agent_kbs")
 
 
 @tool
@@ -27,7 +30,17 @@ async def retrieve_knowledge(query: str) -> tuple[str, list[dict[str, Any]]]:
     """
     try:
         logger.info(f"知识检索工具被调用: query='{query}'")
-        result = await kb_api_client.retrieve(query=query, **({"kb_ids":["aiops"]} if isinstance(kb_api_client, LocalKbClient) else {}))
+        scope = agent_kbs.get(["aiops"])
+        if scope == []:
+            return "本次已关闭知识库。", []
+        result = await kb_api_client.retrieve(
+            query=query,
+            **(
+                {"kb_ids": scope}
+                if isinstance(kb_api_client, LocalKbClient) or scope is not None
+                else {}
+            ),
+        )
         chunks = result.chunks
 
         if not chunks:

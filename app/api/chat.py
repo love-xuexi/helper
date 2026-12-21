@@ -26,6 +26,7 @@ from app.models.response import (
     ChatSessionListResponse,
     SessionInfoResponse,
 )
+from app.services import assistant_service
 from app.services.feedback_service import feedback_service
 from app.services.rag_agent_service import rag_agent_service
 
@@ -53,7 +54,9 @@ async def chat(request: ChatRequest):
     """
     try:
         logger.info(f"[会话 {request.id}] 收到快速对话请求: {request.question}")
-        result = await rag_agent_service.query(request.question, session_id=request.id, **request.retrieval_options())
+        if request.stream:
+            return await chat_stream(request)
+        result = await assistant_service.query(request)
 
         return {
             "code": 200,
@@ -97,48 +100,8 @@ async def chat_stream(request: ChatRequest):
 
     async def event_generator():
         try:
-            async for chunk in rag_agent_service.query_stream(
-                request.question, session_id=request.id, **request.retrieval_options()
-            ):
-                chunk_type = chunk.get("type", "unknown")
-                chunk_data = chunk.get("data", None)
-
-                if chunk_type == "retrieving":
-                    yield {
-                        "event": "message",
-                        "data": json.dumps(
-                            {"type": "retrieving", "data": None}, ensure_ascii=False
-                        ),
-                    }
-                elif chunk_type == "search_results":
-                    yield {
-                        "event": "message",
-                        "data": json.dumps(
-                            {"type": "search_results", "data": chunk_data}, ensure_ascii=False
-                        ),
-                    }
-                elif chunk_type == "content":
-                    yield {
-                        "event": "message",
-                        "data": json.dumps(
-                            {"type": "content", "data": chunk_data}, ensure_ascii=False
-                        ),
-                    }
-                elif chunk_type == "done":
-                    yield {
-                        "event": "message",
-                        "data": json.dumps(
-                            {"type": "done", "data": chunk_data}, ensure_ascii=False
-                        ),
-                    }
-                elif chunk_type == "error":
-                    yield {
-                        "event": "message",
-                        "data": json.dumps(
-                            {"type": "error", "data": str(chunk_data)}, ensure_ascii=False
-                        ),
-                    }
-
+            async for chunk in assistant_service.events(request.model_copy(update={"stream": True})):
+                yield {"event": "message", "data": json.dumps(chunk, ensure_ascii=False)}
             logger.info(f"[会话 {request.id}] 流式对话完成")
 
         except Exception as e:

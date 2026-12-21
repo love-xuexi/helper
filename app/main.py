@@ -24,6 +24,7 @@ from app.api import (
 from app.api.wx_admin import router as wx_router
 from app.config import config
 from app.core.session_persistence import session_persistence_manager
+from app.services import assistant_service
 from app.services.bug_service import bug_service
 from app.services.feedback_service import feedback_service
 from app.wx_callback import UsageContext
@@ -41,8 +42,9 @@ async def lifespan(app: FastAPI):
     # 初始化会话持久化
     logger.info("[SessionPersistence] 正在初始化会话持久化...")
     await session_persistence_manager.initialize_async()
-    chat.rag_agent_service.configure_checkpointer(session_persistence_manager.checkpointer)
-    aiops.aiops_service.configure_checkpointer(session_persistence_manager.checkpointer)
+    assistant_service.rag_agent_service.configure_checkpointer(session_persistence_manager.checkpointer)
+    assistant_service.aiops_service.configure_checkpointer(session_persistence_manager.checkpointer)
+    assistant_service.multi_agent_service.configure_checkpointer(session_persistence_manager.checkpointer)
     logger.info("[SessionPersistence] 会话持久化初始化完成")
 
     # 初始化反馈数据库

@@ -24,6 +24,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from langgraph.graph import END, StateGraph
+from uuid import uuid4
 from loguru import logger
 
 from app.agent.aiops import PlanExecuteState, executor, planner, replanner
@@ -163,8 +164,7 @@ class AIOpsService:
 
             # 流式执行工作流
             # thread_id 用于区分不同会话的 checkpoint。
-            # 这里使用 session_id 作为 thread_id。
-            config_dict = {"configurable": {"thread_id": session_id}}
+            config_dict = {"configurable": {"thread_id": f"{session_id}:plan:{uuid4().hex}"}}
 
             async for event in self.graph.astream(
                 input=initial_state, config=config_dict, stream_mode="updates"
@@ -190,7 +190,7 @@ class AIOpsService:
 
             # 获取最终状态
             # 图执行完以后，从 checkpointer 中读取最终 state，拿到完整 response。
-            final_state = self.graph.get_state(config_dict)
+            final_state = await self.graph.aget_state(config_dict)
             final_response = ""
             final_plan: list[str] = []
             final_past_steps: list[tuple] = []

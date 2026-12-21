@@ -5,9 +5,13 @@
 
 [个人 AI 助手迭代计划](docs/AGENT_ROADMAP.md) · 八阶段目标、当前进度与验收清单
 
-[统一 Agent 入口与任务执行重构计划](docs/AGENT_REFACTOR_PLAN.md) · 自动路由、Agentic RAG、动态子任务、完成判定与代码精简（[A0 基线已建立](docs/AGENT_BASELINE.md)，运行逻辑未变）
+[统一 Agent 入口与任务执行重构计划](docs/AGENT_REFACTOR_PLAN.md) · 自动路由、Agentic RAG、动态子任务、完成判定与代码精简（[A0 基线已建立](docs/AGENT_BASELINE.md)，[A1 自动路由](docs/AUTOMATIC_ENTRY.md) 已接入）
 
 [微信附件处理与成果交付计划](docs/WEIXIN_TASK_PLAN.md) · 从 PDF 精读到 Word 回传，含隔离、补领和后台任务（待实施）
+
+## 自动路由
+
+Web 和微信共用 POST /api/chat，无需选择模式。默认本地规则，可选 ROUTER_MODEL。实时信息类问题可能触发联网搜索，详情见[自动路由与隐私边界](docs/AUTOMATIC_ENTRY.md)。
 
 ## 本地双知识库
 
@@ -23,11 +27,11 @@
 
 ## 个人微信 ClawBot
 
-Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。新增受邀人时双击 manage-weixin.bat，选择 1，管理员先扫码实名授权，受邀人再扫绑定码。各账号独立私聊，共享知识库、工具和费用。默认双库，单发 /agent 切换多 Agent，/rag 切回。详见 [微信接入与隐私](docs/WEIXIN.md)。
+Windows 下先运行 start-windows.bat，再运行 start-weixin.bat，首次在本机扫码。新增受邀人时双击 manage-weixin.bat，选择 1，管理员先扫码实名授权，受邀人再扫绑定码。各账号独立私聊，共享知识库、工具和费用。默认双库，直接提问即可自动路由。详见 [微信接入与隐私](docs/WEIXIN.md)。
 
 ## 多 Agent 回答
 
-微信 /agent 只取最终答案。简单实时热搜优先读取百度榜单，其他联网任务使用搜索工具；关闭 WEB_SEARCH_ENABLED 同时关闭榜单直查。详见 [问题分析与验收](docs/AGENT_ANSWERS.md)。
+微信只取最终答案。简单实时热搜优先读取百度榜单，其他联网任务使用搜索工具；关闭 WEB_SEARCH_ENABLED 同时关闭榜单直查。详见 [问题分析与验收](docs/AGENT_ANSWERS.md)。
 
 ## 联网搜索 MCP
 

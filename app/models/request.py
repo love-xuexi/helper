@@ -4,7 +4,7 @@
 """
 
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ChatRequest(BaseModel):
@@ -13,10 +13,19 @@ class ChatRequest(BaseModel):
     id: str = Field(..., description="会话 ID", alias="Id")
     question: str = Field(..., description="用户问题", alias="Question")
 
+    stream: bool = False
+    allow_web: bool = True
     kb_ids: list[Literal["paper", "aiops"]] | None = None
     retrieval_mode: Literal["hybrid", "bm25", "vector"] | None = None
     top_k: int | None = Field(None, ge=1, le=100)
     enable_rerank: Literal[False] = Field(False, description="尚未配置重排序模型")
+
+    @field_validator("question")
+    @classmethod
+    def require_question(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("请输入问题")
+        return value
 
     def retrieval_options(self):
         return self.model_dump(include={"kb_ids", "retrieval_mode", "top_k"}, exclude_none=True)

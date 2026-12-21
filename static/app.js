@@ -37,8 +37,6 @@ class SmartQAApp {
 
         this.apiBaseUrl = '/api';
         this.currentMode = 'stream'; // 'quick' 或 'stream'
-        this.agentMode = false; // false=Chat 模式（RAG 问答），true=Agent 模式（AIOps Plan-Execute-Replan）
-        this.mode = 'chat'; // 'chat' | 'agent' | 'multi-agent'
         this.sessionId = this.generateSessionId();
         this.restoreScope();
         this.isStreaming = false;
@@ -154,8 +152,6 @@ class SmartQAApp {
         this.fileInput = document.getElementById('fileInput');
 
         // 模式切换按钮
-        this.modeToggleBtn = document.getElementById('modeToggleBtn');
-        this.modeLabel = document.getElementById('modeLabel');
 
         this.chatMessages = document.getElementById('chatMessages');
         this.loadingOverlay = document.getElementById('loadingOverlay');
@@ -259,9 +255,6 @@ class SmartQAApp {
         }
 
         // 模式切换（Chat / Agent）
-        if (this.modeToggleBtn) {
-            this.modeToggleBtn.addEventListener('click', () => this.toggleAgentMode());
-        }
 
         // 工具菜单
         if (this.toolsBtn) {
@@ -823,14 +816,7 @@ class SmartQAApp {
         this.updateUI();
 
         try {
-            if (this.mode === 'multi-agent') {
-                await this.sendMultiAgentMessage(message);
-            } else if (this.mode === 'agent' || this.agentMode) {
-                await this.sendAgentMessage(message);
-            } else {
-                // 默认使用流式模式
-                await this.sendStreamMessage(message);
-            }
+            await this.sendStreamMessage(message);
         } catch (error) {
             console.error('发送消息失败:', error);
             this.addMessage('assistant', '抱歉，发送消息时出现错误：' + error.message);
@@ -850,44 +836,6 @@ class SmartQAApp {
 
     // ==================== Agent 模式（AIOps Plan-Execute-Replan） ====================
 
-    toggleAgentMode() {
-        // 三态循环：chat → agent → multi-agent → chat
-        const cycle = ['chat', 'agent', 'multi-agent'];
-        const idx = cycle.indexOf(this.mode);
-        this.mode = cycle[(idx + 1) % cycle.length];
-        // 兼容旧逻辑
-        this.agentMode = this.mode === 'agent' || this.mode === 'multi-agent';
-
-        if (this.modeToggleBtn) {
-            this.modeToggleBtn.dataset.mode = this.mode;
-        }
-        if (this.modeLabel) {
-            const labels = { chat: 'Chat', agent: 'Agent', 'multi-agent': 'Multi' };
-            this.modeLabel.textContent = labels[this.mode] || 'Chat';
-        }
-        // 切换图标显示
-        const chatIcon = document.querySelector('.mode-icon-chat');
-        const agentIcon = document.querySelector('.mode-icon-agent');
-        const multiIcon = document.querySelector('.mode-icon-multi');
-        if (chatIcon) chatIcon.style.display = this.mode === 'chat' ? '' : 'none';
-        if (agentIcon) agentIcon.style.display = this.mode === 'agent' ? '' : 'none';
-        if (multiIcon) multiIcon.style.display = this.mode === 'multi-agent' ? '' : 'none';
-        // 更新输入框占位符
-        if (this.messageInput) {
-            const placeholders = {
-                chat: '输入您的问题...',
-                agent: '描述一个任务，Agent 会自动规划并调用工具执行…',
-                'multi-agent': '描述一个任务，多个 Agent 协作完成（Supervisor-Worker）…',
-            };
-            this.messageInput.placeholder = placeholders[this.mode] || '输入您的问题...';
-        }
-        const notifMsgs = {
-            chat: '已切换到 Chat 模式（RAG 问答）',
-            agent: '已切换到 Agent 模式（单 Agent Plan-Execute-Replan）',
-            'multi-agent': '已切换到 Multi-Agent 模式（多 Agent 协作）',
-        };
-        this.showNotification(notifMsgs[this.mode] || '', 'info');
-    }
 
     // ==================== Multi-Agent 模式（Supervisor-Worker 协作） ====================
 
@@ -1687,10 +1635,10 @@ class SmartQAApp {
         this.abortController = new AbortController();
 
         try {
-            const response = await fetch(`${this.apiBaseUrl}/chat_stream`, {
+            const response = await fetch(`${this.apiBaseUrl}/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ Id: this.sessionId, Question: message, kb_ids: this.selectedScope() }),
+                body: JSON.stringify({ Id: this.sessionId, Question: message, stream: true, kb_ids: this.selectedScope() }),
                 signal: this.abortController.signal,
             });
 

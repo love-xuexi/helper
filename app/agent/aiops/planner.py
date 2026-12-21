@@ -134,11 +134,8 @@ async def planner(state: PlanExecuteState) -> dict[str, Any]:
         logger.info("查询内部文档，寻找相关经验...")
         experience_docs = ""
         try:
-            # retrieve_knowledge 使用 response_format="content_and_artifact"
-            # ainvoke() 只返回 content（字符串），不是元组
-            # 返回示例：
-            # "CPU 告警排查经验：先查 CPU 指标，再查线程数，再查错误日志..."
-            context_str = await retrieve_knowledge.ainvoke({"query": input_text})
+            result = await retrieve_knowledge.ainvoke({"query": input_text})
+            context_str = result[0] if isinstance(result, tuple) else result
             if context_str and context_str.strip():
                 experience_docs = context_str
                 logger.info(f"找到相关经验文档，长度: {len(experience_docs)}")

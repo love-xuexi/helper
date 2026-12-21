@@ -9,22 +9,21 @@ def test_routes():
 
     def mock(req):
         calls.append(json.loads(req.content))
-        if req.url.path == "/api/chat":
-            return httpx.Response(
-                200, json={"data": {"answer": "yes", "citations": [{"document": "paper.md"}]}}
-            )
-        assert req.url.path == "/api/aiops"
-        return httpx.Response(200, text='data: {"type":"complete","response":"done"}\n\n')
+        assert req.url.path == "/api/chat"
+        return httpx.Response(
+            200, json={"data": {"answer": "yes", "citations": [{"document": "paper.md"}]}}
+        )
 
     state = dict(session="test", mode="rag")
     with httpx.Client(transport=httpx.MockTransport(mock), base_url="http://localhost") as api:
         assert "paper.md" in wx.answer(api, state, "hello")
         assert calls[-1]["kb_ids"] == ["paper", "aiops"]
-        assert wx.answer(api, state, "/agent test") == "done"
-        assert calls[-1]["multi_agent"] and state["mode"] == "rag"
-        wx.answer(api, state, "/agent")
-        assert wx.answer(api, state, "test") == "done"
-        wx.answer(api, state, "/rag")
+        assert "yes" in wx.answer(api, state, "/agent test")
+        assert "自动" in wx.answer(api, state, "/agent")
+        assert "yes" in wx.answer(api, state, "/rag next")
+        assert "自动" in wx.answer(api, state, "/rag")
+        assert [c["Question"] for c in calls] == ["hello", "test", "next"]
+        assert {c["Id"] for c in calls} == {"wx-test"}
         wx.answer(api, state, "/new")
         assert state["mode"] == "rag" and state["session"] != "test"
 
@@ -126,7 +125,7 @@ def test_independent_users(tmp_path, monkeypatch):
             )
             wx.handle(None, None, state, msg, persist=lambda x, p=path: wx.save(x, p))
     assert [x["to_user_id"] for x in messages] == ["alice", "bob"]
-    assert wx.load(wx.profile("alice"))["mode"] == "agent"
+    assert wx.load(wx.profile("alice"))["mode"] == "rag"
     assert wx.load(wx.profile("bob"))["mode"] == "rag"
     assert wx.STORE.read_bytes() == before
     wx.profile("alice").with_suffix(".disabled").touch()

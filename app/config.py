@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     chat_provider: str = ""
     chat_api_key: str = ""
     chat_base_url: str = ""
+    router_model: str = ""
     chat_model: str = ""
     chat_reasoning_effort: Literal["auto", "off", "low"] = "auto"
     embedding_api_key: str = ""

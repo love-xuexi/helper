@@ -1,5 +1,10 @@
 # 变更日志（CHANGELOG）
 
+## A1 统一自动入口
+
+- Web 和微信共用 /api/chat。兼容旧 SSE 接口、微信命令和历史格式，移除手动模式选择。
+- 增加可选 ROUTER_MODEL 和请求级联网限制，隔离执行图检查点。参见[迁移说明](docs/AUTOMATIC_ENTRY.md)。
+
 ## A0 回归基线
 
 - 新增[调用与依赖基线](docs/AGENT_BASELINE.md)、9 项回归测试和 30 条评估场景。现有路由及检索行为未调整。
