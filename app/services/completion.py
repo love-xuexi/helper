@@ -243,8 +243,8 @@ class Task:
             self.attempts += 1
             titles = "、".join(row["title"] for row, _ in self.papers.values())[:1000]
             return {
-                "next": "researcher",
-                "current_subtask": f"第{self.attempts}次查找。仅调用 web_search 搜索论文原文。已核实{n}篇，补齐其余{gap}篇。缺项：{self.review_gaps}。换关键词或学术来源，不重复已核实的论文：{titles}",
+                "next": "search",
+                "current_subtask": f"第{self.attempts}次查找。按需要拆分独立查询，每项只允许 web_search 搜索论文原文。已核实{n}篇，补齐其余{gap}篇。缺项：{self.review_gaps}。换关键词或学术来源，不重复已核实的论文：{titles}",
             }
         lines = [
             f"{i}. {row['title']} {row['url']} {detail}".strip()

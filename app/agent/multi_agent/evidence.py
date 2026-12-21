@@ -2,6 +2,7 @@
 
 import json
 import re
+
 from app.services.completion import current
 
 
@@ -43,6 +44,10 @@ def context(results):
     parts = []
     for r in results:
         excerpts = "\n".join(r.get("evidence", []))[:6000]
+        parts.append(f"任务 {r['worker']}：{r.get('subtask', '')[:400]}")
+        failure = r.get("failure")
+        if failure:
+            parts.append(f"{r['worker']} 未完成：{failure}")
         parts.append(f"{r['worker']}：{r['result'][:3000]}\n来源材料：{excerpts}")
     return "\n\n".join(parts)
 

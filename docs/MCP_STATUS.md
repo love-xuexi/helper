@@ -2,7 +2,7 @@
 
 本机检查时间 2026-12-18 14:35（服务日志）。FastAPI 9983 健康，paper 218 片段、aiops 104 片段，两库均 ready。
 
-普通聊天 /api/chat 与 /api/chat_stream 在生成前按选库检索，模型没有绑定工具。/api/aiops 单 Agent 加载工具全集，多 Agent 按角色筛选，Supervisor 无直接工具。
+当前 [A4 动态委派](DYNAMIC_AGENTS.md)按任务申请只读工具，旧角色分配表仅作历史对照。实际权限以 [tool_registry.py](../app/agent/multi_agent/tool_registry.py) 为准。
 
 5 个 MCP 均成功握手，列出 41 项。只读抽测成功，未执行写操作，也未验证模型逐一调用。CLS、Monitor、Alert、Ops 使用演示数据，非生产监控。原 DDG 快照已过期，见下方更新。
 
@@ -12,7 +12,7 @@
 
 ## 工具与分配
 
-|服务|工具|多 Agent 可见角色|
+|服务|工具|A4 前可见角色|
 |---|---|---|
 |local |get_current_time|researcher|
 |local |retrieve_knowledge|researcher、writer|

@@ -51,6 +51,17 @@ async def test_graph_repair_only_missing(monkeypatch, store, extra, expected):
 
         def with_structured_output(self, schema):
             async def review(messages):
+                if schema.__name__ == "Decision":
+                    return schema(
+                        children=[
+                            {
+                                "id": "source" + str(len(queries)),
+                                "goal": messages[-1].content.split("补充要求：")[1].split("\n")[0],
+                                "tools": ["web_search"],
+                                "deliverable": "原始论文链接",
+                            }
+                        ]
+                    )
                 count = len(json.loads(messages[-1].content)["sources"])
                 return schema(papers=list(range(1, count + 1)) + [1, 999], missing=[])
 

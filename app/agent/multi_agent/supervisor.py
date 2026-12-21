@@ -1,137 +1,100 @@
-"""Supervisor 节点实现
+"""Main agent plans independent work, checks gaps and owns final synthesis."""
 
-Supervisor 是多 Agent 协作的调度中心：
-1. 接收原始任务 + 已有 Worker 结果
-2. 用 LLM 决定下一步派给哪个 Worker（或 FINISH）
-3. 如果 FINISH，生成最终综合报告
-
-Supervisor 不直接调用工具，只做路由决策和最终综合。
-"""
-
+import asyncio
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.prompts import ChatPromptTemplate
 from loguru import logger
-from pydantic import BaseModel, Field
 
-from app.agent.multi_agent.prompts import ANSWER_PROMPT, SUPERVISOR_PROMPT
-from app.agent.multi_agent.tool_registry import format_worker_descriptions
 from app.core.llm_factory import llm_factory
+from app.services.completion import current
 
 from .evidence import context, text_of, usable
-from app.services.completion import current
+from .prompts import ANSWER_PROMPT, MAIN_PROMPT
+from .state import MAX_CHILDREN, Child, Decision
+from .tool_registry import permitted, scope
 from .trends import CST, current_board
+from .workers import validate
 
 
-class SupervisorDecision(BaseModel):
-    """Supervisor 的路由决策结构"""
+def batch(children, rows):
+    validate(children, rows)
+    return {"next": "batch", "children": [c.model_dump() for c in children]}
 
-    next_worker: Literal["researcher", "analyst", "executor", "writer", "FINISH"] = Field(
-        description=(
-            "下一个调用的 Worker 名称，必须是以下之一："
-            "'researcher', 'analyst', 'executor', 'writer', 'FINISH'"
-        )
+
+def search_assignment(query, rows):
+    used = {r["worker"] for r in rows}
+    name = next(f"lookup{i}" for i in range(MAX_CHILDREN + 1) if f"lookup{i}" not in used)
+    return batch(
+        [
+            Child(
+                id=name,
+                goal=query[:1200],
+                tools=["web_search"],
+                kb_ids=[],
+                deliverable="给出核实的结论与原始链接",
+            )
+        ],
+        rows,
     )
-    subtask: str = Field(
-        description="分配给该 Worker 的子任务描述（清晰、具体）。当 next_worker='FINISH' 时可为空。"
-    )
-    reasoning: str = Field(description="做出这个决策的简短原因")
 
 
-# Supervisor 决策提示词模板
-supervisor_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", SUPERVISOR_PROMPT),
-        (
-            "human",
-            """## 团队成员
-
-{worker_desc}
-
-## 用户任务
-
-{task}
-
-## 已完成的 Worker 结果
-
-{worker_results_text}
-
-## 请决策
-
-请决定下一步派给哪个 Worker（或 FINISH 直接回答）。""",
-        ),
-    ]
-)
-
-
-async def supervisor(state: dict[str, Any]) -> dict[str, Any]:
-    """Supervisor 节点：分析任务和已有结果，决定下一步路由
-
-    输入 state:
-    {
-        "task": "用户任务",
-        "worker_results": [WorkerResult(...), ...],
-    }
-
-    输出（状态增量）:
-    - 如果 next_worker != "FINISH":
-      {"next": "researcher", "current_subtask": "查询 payment-service 告警"}
-    - 如果 next_worker == "FINISH":
-      {"next": "FINISH", "final_report": "# 最终报告\\n..."}
-    """
-    logger.info("=== 🧠 Supervisor 决策 ===")
-
-    task = state.get("task", "")
-    worker_results = state.get("worker_results", [])
-
-    logger.info(f"用户任务: {task}")
-    logger.info(f"已完成 Worker 调用: {len(worker_results)} 次")
-
+async def supervisor(state):
+    task = state["task"]
+    rows = state.get("worker_results", [])
     goal = current.get()
-    if goal and goal.count:
-        return await goal.research_step(worker_results)
-    if goal and len(worker_results)>=6:
-        goal.exhausted=True
-    if not worker_results:
+    if not rows:
         answer = await current_board(task)
         if answer:
             if goal:
-                goal.board=True
+                goal.board = True
             return {"next": "FINISH", "final_report": answer}
-    elif (
-        worker_results[-1]["worker"] == "writer"
-        or len(worker_results) >= 2
-        and not any(x.get("evidence") for x in worker_results[-2:])
-        and worker_results[-1]["worker"] == worker_results[-2]["worker"]
-    ):
+    research = ""
+    if goal and goal.count:
+        step = await goal.research_step(rows)
+        if step["next"] == "FINISH":
+            return step
+        research = step["current_subtask"]
+    if len(rows) >= MAX_CHILDREN:
+        if goal:
+            goal.exhausted = True
         return await _generate_final_report(state)
-    worker_results_text = context(worker_results)
-    if len(worker_results) >= 6:
-        return await _generate_final_report(state)
+
+    messages = [
+        SystemMessage(content=MAIN_PROMPT + "\n" + ANSWER_PROMPT),
+        HumanMessage(
+            content=f"任务：{task}\n补充要求：{research}\n可用工具：{sorted(permitted())}，知识范围：{sorted(scope())}"
+            f"\n还可委派 {MAX_CHILDREN - len(rows)} 项。已有结果：{context(rows)}"
+        ),
+    ]
     try:
-        llm = llm_factory.create_chat_model(temperature=0, streaming=False)
-        chain = supervisor_prompt | llm.with_structured_output(SupervisorDecision)
-        decision = await chain.ainvoke(
-            dict(
-                task=task,
-                worker_desc=format_worker_descriptions(),
-                worker_results_text=worker_results_text,
+        model = llm_factory.create_chat_model(temperature=0, streaming=False)
+        async with asyncio.timeout(30):
+            decision = Decision.model_validate(
+                await model.with_structured_output(Decision).ainvoke(messages)
             )
-        )
-        name = decision.next_worker
-        subtask = decision.subtask.strip()
-        previous = [r for r in worker_results if r["worker"] == name]
+        if decision.children:
+            if research:
+                # Reserve a slot for A3 to repair missing evidence.
+                if len(decision.children) + len(rows) > MAX_CHILDREN - (goal.attempts == 1):
+                    raise ValueError("reserve a repair slot")
+                if any(set(c.tools) != {"web_search"} for c in decision.children):
+                    raise ValueError("paper research requires search only")
+            return batch(decision.children, rows)
         if (
-            name != "FINISH"
-            and subtask
-            and len(previous) < 2
-            and not any(r["subtask"].strip() == subtask for r in previous)
+            not research
+            and usable(decision.answer)
+            and not rows
+            and not (goal and goal.needs_audit)
         ):
-            return {"next": name, "current_subtask": subtask}
+            return {"next": "FINISH", "final_report": decision.answer}
     except Exception as exc:
-        logger.warning("调度失败 {}", type(exc).__name__)
+        logger.warning("未采纳委派方案 {}", type(exc).__name__)
+    if research:
+        return search_assignment(research + "。" + task, rows)
+    if not rows and goal and (goal.live or goal.require_web) and not goal.docs:
+        return search_assignment(task, rows)
     return await _generate_final_report(state)
 
 
@@ -154,11 +117,13 @@ async def _generate_final_report(state: dict[str, Any]) -> dict[str, str]:
         answer = text_of(await llm.ainvoke(messages))
         if usable(answer):
             if goal := current.get():
-                research_count = sum(row["worker"] == "researcher" for row in results)
                 evidence = "\n".join(item for row in results for item in row.get("evidence", []))
-                answer, query = await goal.audit(answer, evidence, len(results)<6 and research_count<2)
+                answer, query = await goal.audit(answer, evidence, len(results) < MAX_CHILDREN)
                 if query:
-                    return {"next":"researcher","current_subtask":"仅用 web_search 补查缺失证据："+query}
+                    if any(row.get("subtask") == query for row in results):
+                        goal.stop("blocked", "no_progress", "没有新的查询方向")
+                        return {"next": "FINISH", "final_report": "未能获得进一步的核验资料。"}
+                    return search_assignment(query, results)
             return {"next": "FINISH", "final_report": answer}
     except Exception as exc:
         logger.warning("最终回答生成失败 {}", type(exc).__name__)

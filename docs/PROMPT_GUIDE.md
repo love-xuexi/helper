@@ -1,5 +1,7 @@
 # Helper 提示词设计与迁移规范
 
+> A4 已替换历史四角色模板。当前多 Agent 使用 MAIN_PROMPT、CHILD_PROMPT 和 ANSWER_PROMPT，见[动态委派](DYNAMIC_AGENTS.md)。历史模板表仅用于迁移对照。
+
 ## 现状
 
 [修复前提示词快照](PROMPT_SNAPSHOT.md) 收录 11 处静态模板。当前没有读取 AGENTS.md 的运行时逻辑。[运行规则草案](AGENTS.template.md) 仅供评审。
