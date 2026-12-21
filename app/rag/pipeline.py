@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from rank_bm25 import BM25Okapi
 
 from app.config import config
+from app.services.embedding_input_guard import compress_query_for_embedding
 
 from .manager import manager, terms
 
@@ -33,6 +34,17 @@ class NoOpReranker:
 reranker: BaseReranker = NoOpReranker()
 
 
+def fit_query(text, encoder):
+    """Preserve incident identifiers while respecting the actual BGE tokenizer."""
+    budget = 480
+    while not encoder.fits(text):
+        if budget < 1:
+            raise ValueError("无法压缩检索问题")
+        text = compress_query_for_embedding(text, max_tokens=budget)
+        budget //= 2
+    return text
+
+
 def search(req):
     started = mark = time.perf_counter()
     timings = {}
@@ -47,9 +59,14 @@ def search(req):
         dict.fromkeys(req.kb_ids if req.kb_ids is not None else config.kb_default_ids.split(","))
     )
     mode = req.retrieval_mode
-    result = dict(
-        query=req.query, retrieval_mode=mode, chunks=[], total=0, timing_ms=timings, kb_ids=ids
-    )
+    result = {
+        "query": req.query,
+        "retrieval_mode": mode,
+        "chunks": [],
+        "total": 0,
+        "timing_ms": timings,
+        "kb_ids": ids,
+    }
     if not ids:
         return result
     with manager.lock:
@@ -64,7 +81,10 @@ def search(req):
         n = max(req.fetch_k, req.top_k)
         rankings = {}
         if mode != "bm25":
-            vec = manager.encoder.encode([req.query])[0]
+            query = fit_query(req.query, manager.encoder)
+            if query != req.query:
+                result["retrieval_query"] = query
+            vec = manager.encoder.encode([query])[0]
             lap("embedding")
             points = [
                 p
@@ -78,17 +98,18 @@ def search(req):
             ]
             lap("vector_search")
     if mode != "vector":
-        words = terms(req.query)
+        words = terms(result.get("retrieval_query", req.query))
         scores = BM25Okapi([x["terms"] for x in rows.values()]).get_scores(words)
         rankings["bm25"] = sorted(
-            ((i, float(s)) for i, s in zip(rows, scores) if s > 0), key=lambda p: -p[1]
+            ((i, float(s)) for i, s in zip(rows, scores, strict=True) if s > 0), key=lambda p: -p[1]
         )[:n]
         lap("bm25_search")
     candidates = {}
     for kind, ranking in rankings.items():
         for rank, (i, score) in enumerate(ranking, 1):
             x = candidates.setdefault(
-                i, dict(vector_score=None, bm25_score=None, rrf_score=0.0, rerank_score=None)
+                i,
+                {"vector_score": None, "bm25_score": None, "rrf_score": 0.0, "rerank_score": None},
             )
             x[kind + "_score"] = score
             x[kind + "_rank"] = rank
@@ -160,5 +181,7 @@ async def retrieve(req):
         raise ValueError("尚未配置重排序模型")
     result = await asyncio.to_thread(search, req)
     stage = reranker if req.enable_rerank else NoOpReranker()
-    result["chunks"] = await stage.rerank(req.query, result["chunks"], req.top_k)
+    result["chunks"] = await stage.rerank(
+        result.get("retrieval_query", req.query), result["chunks"], req.top_k
+    )
     return result

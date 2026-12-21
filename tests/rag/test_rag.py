@@ -34,15 +34,15 @@ def test_search(client):
     for k, q in [("paper", "GenPRM"), ("aiops", "CPU 使用率达到95%怎么排查？")]:
         for m in ["vector", "bm25", "hybrid"]:
             data = client.post(
-                "/api/kb/retrieve", json=dict(query=q, kb_ids=[k], retrieval_mode=m)
+                "/api/kb/retrieve", json={"query": q, "kb_ids": [k], "retrieval_mode": m}
             ).json()["data"]
             assert {x["kb_id"] for x in data["chunks"]} == {k}, (k, m)
     assert client.post("/api/kb/retrieve", data={"query": "CPU", "kb_ids": "aiops"}).json()["data"][
         "chunks"
     ]
-    for kw in [dict(enable_rerank=True), dict(kb_ids=["oops"])]:
+    for kw in [{"enable_rerank": True}, {"kb_ids": ["oops"]}]:
         assert client.post("/api/kb/retrieve", json=dict(query="CPU", **kw)).status_code == 422
-    assert not client.post("/api/kb/retrieve", json=dict(query="什么是快速排序？")).json()["data"][
+    assert not client.post("/api/kb/retrieve", json={"query": "什么是快速排序？"}).json()["data"][
         "chunks"
     ]
 
@@ -60,7 +60,7 @@ def test_chat(client, monkeypatch):
     monkeypatch.setattr(rag_agent_service, "model", FakeListChatModel(responses=["test"]))
     monkeypatch.setattr(rag_agent_service, "agent", None)
     monkeypatch.setattr(rag_agent_service, "_agent_initialized", False)
-    body = dict(Id=str(uuid4()), Question="BNRM 如何缓解 Reward Hacking？", kb_ids=["paper"])
+    body = {"Id": str(uuid4()), "Question": "BNRM 如何缓解 Reward Hacking？", "kb_ids": ["paper"]}
     data = client.post("/api/chat", json=body).json()
     assert data["data"]["citations"][0]["kb_id"] == "paper", data
     stream = client.post("/api/chat_stream", json=body).text
@@ -76,7 +76,7 @@ def test_chat(client, monkeypatch):
 
 def test_a0_scope_and_followup(client):
     def search(question, ids):
-        body = dict(query=question, kb_ids=ids, retrieval_mode="hybrid", top_k=5)
+        body = {"query": question, "kb_ids": ids, "retrieval_mode": "hybrid", "top_k": 5}
         result = client.post("/api/kb/retrieve", json=body).json()["data"]
         return {row["document_name"] for row in result["chunks"]}
 
@@ -162,3 +162,53 @@ def test_incremental_restart_and_degraded(tmp_path, monkeypatch):
     m.start()
     assert m.stats("paper")["status"] == "bm25_only"
     m.close()
+
+
+def test_markdown_split_budget(client):
+    from app.rag.ingestion import split
+
+    source = (
+        "# CPU 故障处理\n\n" + "服务 CPU 使用率过高，需要排查日志、指标、线程池和下游依赖。" * 200
+    )
+    chunks = list(split(source, 500, 80, manager.encoder.fits))
+    assert len(chunks) > 1
+    assert all(
+        section == "CPU 故障处理" and manager.encoder.fits(section + "\n" + body)
+        for section, body in chunks
+    )
+    assert "服务 CPU 使用率过高" in chunks[0][1]
+
+
+def test_long_query_compression(client):
+    from app.rag.pipeline import fit_query
+
+    query = (
+        "普通上下文" * 800
+        + " 服务 order-api CPU 99% timeout HTTP 503 service unavailable 错误码 E5002"
+    )
+    safe = fit_query(query, manager.encoder)
+    assert safe != query and manager.encoder.fits(safe)
+    assert all(word in safe for word in ("CPU", "503", "order-api"))
+
+
+@pytest.mark.asyncio
+async def test_rerank_candidate_window(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.rag import pipeline
+
+    candidates = [{"id": i} for i in range(20)]
+
+    def recall(req):
+        assert req.fetch_k == 20
+        return {"chunks": candidates, "retrieval_query": "CPU"}
+
+    stage = AsyncMock()
+    stage.rerank.return_value = candidates[::-1][:2]
+    monkeypatch.setattr(pipeline, "search", recall)
+    monkeypatch.setattr(pipeline, "reranker", stage)
+    data = await pipeline.retrieve(
+        pipeline.Search(query="长问题 CPU", top_k=2, fetch_k=20, enable_rerank=True)
+    )
+    stage.rerank.assert_awaited_once_with("CPU", candidates, 2)
+    assert data["chunks"] == [{"id": 19}, {"id": 18}]

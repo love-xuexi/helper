@@ -1,6 +1,5 @@
 from langchain_core.documents import Document
 
-from app.services.rag_retrieval_service import RagRetrievalService
 from app.services.rerank_service import LocalKeywordReranker, NvidiaRerankService
 
 
@@ -140,54 +139,3 @@ def test_nvidia_reranker_falls_back_when_api_fails():
 
     assert len(reranked) == 1
     assert reranked[0].page_content == "CPU 使用率过高时先查看 top 进程和线程栈"
-
-
-def test_rag_retrieval_service_uses_candidate_recall_then_rerank():
-    documents = [
-        Document(page_content="A 文档"),
-        Document(page_content="B 文档"),
-        Document(page_content="C 文档"),
-    ]
-
-    class FakeRetriever:
-        def invoke(self, query):
-            return documents
-
-    class FakeVectorStore:
-        def __init__(self):
-            self.search_kwargs = None
-
-        def as_retriever(self, search_kwargs):
-            self.search_kwargs = search_kwargs
-            return FakeRetriever()
-
-    class FakeVectorStoreManager:
-        def __init__(self):
-            self.vector_store = FakeVectorStore()
-
-        def get_vector_store(self):
-            return self.vector_store
-
-    class FakeReranker:
-        def __init__(self):
-            self.received_top_k = None
-
-        def rerank(self, query, documents, top_k):
-            self.received_top_k = top_k
-            return list(reversed(documents))[:top_k]
-
-    manager = FakeVectorStoreManager()
-    reranker = FakeReranker()
-    service = RagRetrievalService(
-        vector_store_manager=manager,
-        reranker=reranker,
-        candidate_top_k=20,
-        final_top_k=2,
-        rerank_enabled=True,
-    )
-
-    results = service.retrieve("CPU")
-
-    assert manager.vector_store.search_kwargs == {"k": 20}
-    assert reranker.received_top_k == 2
-    assert [doc.page_content for doc in results] == ["C 文档", "B 文档"]

@@ -1,5 +1,7 @@
 # 仓库架构分析（Framework Analysis）
 
+> 这是历史基线。当前检索、依赖与已删除模块见 [A5 清理记录](docs/PROJECT_CLEANUP.md)。
+
 > **文档定位**：当前仓库的完整架构与模块分析，回答"这个项目是怎么构建的"。
 > 配套文档：[README.md](./README.md)（怎么用）· [CHANGELOG.md](./CHANGELOG.md)（改了什么）· [项目规划.md](./项目规划.md)（往哪走）
 >

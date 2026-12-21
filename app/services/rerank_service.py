@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable
-from enum import Enum
-from typing import Any, Union
+from enum import StrEnum
+from typing import Any
 
 import httpx
 from langchain_core.documents import Document
@@ -9,11 +9,11 @@ from loguru import logger
 
 from app.config import config
 
-RerankResponse = Union[dict[str, Any], list[dict[str, Any]]]
+RerankResponse = dict[str, Any] | list[dict[str, Any]]
 PostJson = Callable[[str, dict[str, str], dict[str, Any], float], RerankResponse]
 
 
-class RerankProvider(str, Enum):
+class RerankProvider(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
     NVIDIA = "nvidia"
 
@@ -214,6 +214,3 @@ class NvidiaRerankService(RerankService):
     def __init__(self, *args: Any, **kwargs: Any):
         kwargs.setdefault("provider", RerankProvider.NVIDIA)
         super().__init__(*args, **kwargs)
-
-
-rerank_service = RerankService()

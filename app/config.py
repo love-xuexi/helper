@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app import __version__
+
 
 class Settings(BaseSettings):
     """应用配置."""
@@ -20,7 +22,7 @@ class Settings(BaseSettings):
 
     # 应用配置
     app_name: str = "SuperBizAgent"
-    app_version: str = "1.0.0"
+    app_version: str = __version__
     debug: bool = False
     host: str = "0.0.0.0"  # nosec B104 - 服务默认监听所有网卡，可用 HOST 环境变量覆盖
     port: int = 9983
@@ -50,11 +52,6 @@ class Settings(BaseSettings):
     dashscope_api_base: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     dashscope_model: str = "qwen-max"
     dashscope_embedding_model: str = "text-embedding-v4"  # v4 支持多种维度（默认 1024）
-
-    # Milvus 配置
-    milvus_host: str = "localhost"
-    milvus_port: int = 19530
-    milvus_timeout: int = 10000  # 毫秒
 
     # 会话持久化配置
     session_checkpoint_backend: str = "memory"
@@ -116,9 +113,7 @@ class Settings(BaseSettings):
     # Bug 附件存储目录
     bug_upload_dir: str = "./data/uploads"
 
-    # RAG 配置（保留兼容旧配置，实际检索改用 KB API）
-    rag_top_k: int = 3
-    rag_candidate_top_k: int = 20
+    # 兼容旧聊天模型配置
     rag_model: str = ""  # 使用快速响应模型，不带扩展思考
 
     # Rerank 配置
@@ -130,10 +125,6 @@ class Settings(BaseSettings):
     rerank_timeout_seconds: float = 30.0
     nvidia_api_key: str = ""
     nvidia_base_url: str = ""
-
-    # 文档分块配置
-    chunk_max_size: int = 800
-    chunk_overlap: int = 100
 
     # MCP 服务配置
     # 端口统一使用 8100 段（CLS=8103, Monitor=8104, Alert=8105, Ops=8106, DDG=8107）

@@ -7,7 +7,6 @@ from langchain_core.embeddings import Embeddings
 from loguru import logger
 from openai import OpenAI
 
-from app.config import config
 from app.services.embedding_input_guard import (
     compress_query_for_embedding,
     estimate_tokens,
@@ -31,7 +30,7 @@ class OpenAICompatibleEmbeddings(Embeddings):
     [0.0123, -0.0876, 0.0345, ..., 0.0098]
 
     当前 dimensions=1024，所以每段文本最终会变成一个长度为 1024 的 float 列表。
-    后续 Milvus 存储和相似度搜索时，比较的就是这些向量之间的距离。
+    后续 向量库 存储和相似度搜索时，比较的就是这些向量之间的距离。
     """
 
     def __init__(
@@ -92,8 +91,7 @@ class OpenAICompatibleEmbeddings(Embeddings):
         """
         批量嵌入文档列表 (LangChain 标准接口)
 
-        这个方法通常由 LangChain Milvus VectorStore 自动调用。
-        比如 vector_store_manager.add_documents(documents) 写入文档时，
+        这个方法通常由 LangChain 向量库 VectorStore 自动调用。
         LangChain 会取出每个 Document.page_content，组成 texts 列表传进来。
 
         输入示例：
@@ -157,7 +155,7 @@ class OpenAICompatibleEmbeddings(Embeddings):
         系统会先把这个 query 转成一个向量：
         [0.02, -0.01, 0.08, ..., -0.03]
 
-        然后 Milvus 用这个 query 向量去和库里的文档向量做相似度搜索，
+        然后 向量库 用这个 query 向量去和库里的文档向量做相似度搜索，
         找出语义最接近的几个文档分片。
 
         Args:
@@ -210,19 +208,3 @@ class OpenAICompatibleEmbeddings(Embeddings):
             f"文档片段超过 Embedding token 预算，请先在文档分割阶段继续切分: "
             f"original_tokens={estimate_tokens(text)}, max_tokens={budget}"
         )
-
-
-# 全局单例
-# 项目其他地方会直接 import vector_embedding_service 使用同一个 embedding 服务实例。
-# 例如 vector_store_manager 初始化 Milvus VectorStore 时，会把它作为 embedding_function 传进去。
-DashScopeEmbeddings = OpenAICompatibleEmbeddings
-
-vector_embedding_service = OpenAICompatibleEmbeddings(
-    api_key=config.effective_embedding_api_key,
-    base_url=config.effective_embedding_base_url,
-    model=config.effective_embedding_model,
-    dimensions=config.effective_embedding_dimensions,
-    encoding_format=config.embedding_encoding_format,
-    max_tokens=config.embedding_max_tokens,
-    token_safety_margin=config.embedding_token_safety_margin,
-)
