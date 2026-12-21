@@ -5,7 +5,7 @@
 
 [个人 AI 助手迭代计划](docs/AGENT_ROADMAP.md) · 八阶段目标、当前进度与验收清单
 
-[统一 Agent 入口与任务执行重构计划](docs/AGENT_REFACTOR_PLAN.md) · 自动路由、Agentic RAG、动态子任务、完成判定与代码精简（待实施）
+[统一 Agent 入口与任务执行重构计划](docs/AGENT_REFACTOR_PLAN.md) · 自动路由、Agentic RAG、动态子任务、完成判定与代码精简（[A0 基线已建立](docs/AGENT_BASELINE.md)，运行逻辑未变）
 
 [微信附件处理与成果交付计划](docs/WEIXIN_TASK_PLAN.md) · 从 PDF 精读到 Word 回传，含隔离、补领和后台任务（待实施）
 

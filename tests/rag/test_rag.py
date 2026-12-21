@@ -74,6 +74,21 @@ def test_chat(client, monkeypatch):
     assert data["answer"] == "test" and not data["citations"]
 
 
+def test_a0_scope_and_followup(client):
+    def search(question, ids):
+        body = dict(query=question, kb_ids=ids, retrieval_mode="hybrid", top_k=5)
+        result = client.post("/api/kb/retrieve", json=body).json()["data"]
+        return {row["document_name"] for row in result["chunks"]}
+
+    both = ["paper", "aiops"]
+    question = "BNRM 和 NormBT 有什么区别？"
+    assert search(question, both) == {"1-BNRM_精读.md", "5-NormBT_精读.md"}
+    assert not search(question, ["aiops"])
+    assert not search("什么是快速排序？", both)
+    # Current raw retrieval false positive. A2 should resolve intent before retrieval.
+    assert search("上一个问题继续", both) == {"5-NormBT_精读.md"}
+
+
 def test_incremental_restart_and_degraded(tmp_path, monkeypatch):
 
     import numpy as np
