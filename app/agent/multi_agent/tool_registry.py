@@ -37,6 +37,7 @@ WORKER_TOOL_NAMES: dict[str, list[str]] = {
         "web_search_suggest",
         # 本地工具
         "get_current_time",
+        "retrieve_knowledge",
     ],
     "analyst": [
         # Monitor 指标工具

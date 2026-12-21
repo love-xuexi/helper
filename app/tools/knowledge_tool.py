@@ -1,7 +1,7 @@
 """知识检索工具 - 通过知识库 API 检索相关信息
 
 此工具封装了知识库平台的检索接口，可作为 LangChain Tool 使用。
-当前 RAG 服务采用直接检索流程（非 Agent 工具调用），此工具保留供未来扩展使用。
+与聊天共用本地检索、补查和范围过滤。
 """
 
 from contextvars import ContextVar
@@ -10,6 +10,7 @@ from typing import Any
 from langchain_core.tools import tool
 from loguru import logger
 
+from app.rag.agentic import RetrievalRun, allowed, current_run
 from app.services.kb_api_client import LocalKbClient, kb_api_client
 
 agent_kbs: ContextVar[list[str] | None] = ContextVar("agent_kbs")
@@ -20,7 +21,7 @@ async def retrieve_knowledge(query: str) -> tuple[str, list[dict[str, Any]]]:
     """从知识库中检索相关信息来回答问题。
 
     当用户的问题涉及专业知识、文档内容或需要参考资料时，使用此工具。
-    检索由知识库平台完成（混合语义检索 + 重排序），返回最相关的片段。
+    检索当前获准的论文笔记或运维文档，返回相关片段。
 
     Args:
         query: 用户的问题或查询
@@ -30,24 +31,25 @@ async def retrieve_knowledge(query: str) -> tuple[str, list[dict[str, Any]]]:
     """
     try:
         logger.info(f"知识检索工具被调用: query='{query}'")
-        scope = agent_kbs.get(["aiops"])
+        scope = agent_kbs.get(None)
+        run = current_run.get()
         if scope == []:
             return "本次已关闭知识库。", []
-        result = await kb_api_client.retrieve(
-            query=query,
-            **(
-                {"kb_ids": scope}
-                if isinstance(kb_api_client, LocalKbClient) or scope is not None
-                else {}
-            ),
-        )
-        chunks = result.chunks
+        if isinstance(kb_api_client, LocalKbClient):
+            ids = allowed(query, scope)
+            chunks = await (run or RetrievalRun()).search(kb_api_client, query, ids)
+        else:
+            chunks = (await kb_api_client.retrieve(query=query, kb_ids=scope)).chunks
 
         if not chunks:
             logger.warning("未检索到相关文档")
             return "没有找到相关信息。", []
 
         context, citations = _format_chunks(chunks)
+        if run:
+            for c in citations:
+                if not any(old["id"] == c["id"] for old in run.citations):
+                    run.citations.append({**c, "index": len(run.citations) + 1})
         logger.info(f"检索到 {len(chunks)} 个相关文档")
         return context, citations
 
@@ -74,6 +76,9 @@ def _format_chunks(chunks: list[Any]) -> tuple[str, list[dict[str, Any]]]:
                 "index": i,
                 "id": chunk.chunk_id,
                 "document": chunk.document_name,
+                "document_id": chunk.document_id,
+                "kb_id": chunk.dataset_id,
+                "section": chunk.raw.get("section", ""),
                 "similarity": round(chunk.similarity, 4),
                 "content_preview": chunk.content_preview,
             }

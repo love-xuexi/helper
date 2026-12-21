@@ -89,6 +89,37 @@ def test_a0_scope_and_followup(client):
     assert search("上一个问题继续", both) == {"5-NormBT_精读.md"}
 
 
+def test_a2_chat_followup(client, monkeypatch):
+    monkeypatch.setattr(rag_agent_service, "model", FakeListChatModel(responses=["test"]))
+    monkeypatch.setattr(rag_agent_service, "agent", None)
+    monkeypatch.setattr(rag_agent_service, "_agent_initialized", False)
+    sid = str(uuid4())
+
+    def ask(q, ids):
+        return client.post("/api/chat", json={"Id": sid, "Question": q, "kb_ids": ids}).json()[
+            "data"
+        ]
+
+    both = ["paper", "aiops"]
+    with monkeypatch.context() as patch:
+
+        def forbidden(*args):
+            pytest.fail("unexpected embedding")
+
+        patch.setattr(manager.encoder, "encode", forbidden)
+        assert "哪个问题" in ask("上一个问题继续", both)["answer"]
+        assert ask("你好", both)["answer"] == "test"
+        assert not ask("解释CPU", [])["citations"]
+    for question in ["BNRM 和 NormBT 有什么区别？", "加一列局限性"]:
+        result = ask(question, both)
+        assert {c["document"] for c in result["citations"]} == {
+            "1-BNRM_精读.md",
+            "5-NormBT_精读.md",
+        }
+    restricted = ask("继续", ["aiops"])
+    assert not restricted["citations"] and "没有找到" in restricted["answer"]
+
+
 def test_incremental_restart_and_degraded(tmp_path, monkeypatch):
 
     import numpy as np

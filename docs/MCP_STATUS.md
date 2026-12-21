@@ -15,7 +15,7 @@
 |服务|工具|多 Agent 可见角色|
 |---|---|---|
 |local |get_current_time|researcher|
-|local |retrieve_knowledge|writer|
+|local |retrieve_knowledge|researcher、writer|
 |cls 8103|get_current_timestamp|未分配|
 |cls 8103|get_region_code_by_name|未分配|
 |cls 8103|get_topic_info_by_name|未分配|
@@ -58,6 +58,6 @@
 |ddg 8107|web_search|researcher|
 |ddg 8107|web_search_suggest|researcher|
 
-本地时间默认 Asia/Shanghai，知识工具固定查 aiops。抽测 get_current_timestamp 返回时间戳，list_all_services 返回 7 项，list_active_alerts 返回 5 项，list_recent_deployments 返回 8 项。
+本地时间默认 Asia/Shanghai，A2 后知识工具继承请求范围，默认双库。抽测 get_current_timestamp 返回时间戳，list_all_services 返回 7 项，list_active_alerts 返回 5 项，list_recent_deployments 返回 8 项。
 
 复查时通过 app/agent/mcp_client.py 的 get_mcp_client() 对每个连接调用 get_tools(server_name=...)，并检查只读工具的实际返回值及 logs/mcp 日志。/api/health 不检测 MCP。

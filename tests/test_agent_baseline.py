@@ -112,7 +112,7 @@ async def test_worker_external_input_stays_out_of_system(model, role):
 
 
 @pytest.mark.asyncio
-async def test_legacy_tool_scope(monkeypatch):
+async def test_default_tool_scope(monkeypatch):
     client = LocalKbClient()
     lookup = AsyncMock()
     lookup.return_value.chunks = []
@@ -120,4 +120,8 @@ async def test_legacy_tool_scope(monkeypatch):
     monkeypatch.setattr(knowledge_tool, "kb_api_client", client)
     question = "BNRM 和 NormBT 有什么区别？"
     await knowledge_tool.retrieve_knowledge.ainvoke({"query": question})
-    lookup.assert_awaited_once_with(query=question, kb_ids=["aiops"])
+    assert [call.kwargs for call in lookup.await_args_list] == [
+        {"query": question, "kb_ids": ["paper", "aiops"]},
+        {"query": "BNRM", "kb_ids": ["paper"]},
+        {"query": "NormBT", "kb_ids": ["paper"]},
+    ]

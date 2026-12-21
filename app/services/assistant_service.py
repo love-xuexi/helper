@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app.config import config
 from app.core.llm_factory import llm_factory
 from app.models.request import ChatRequest
+from app.rag.agentic import RetrievalRun, allowed, current_run
 from app.services.aiops_service import aiops_service
 from app.services.multi_agent_service import multi_agent_service
 from app.services.rag_agent_service import rag_agent_service
@@ -39,7 +40,7 @@ async def choose(request: ChatRequest):
     ):
         return "chat"
     if re.search(
-        r"热搜|热门新闻|最热的?新闻|热度榜|帮我搜|互联网|明天.*下雨|今天.*(发生|热门)|新发布|查找.*论文|热榜|联网|上网|搜一下|搜索|最新|实时|新闻|天气|调研|并行|多来源|近期|web search|latest|trending",
+        r"公开资料|热搜|热门新闻|最热的?新闻|热度榜|帮我搜|互联网|明天.*下雨|今天.*(发生|热门)|新发布|查找.*论文|热榜|联网|上网|搜一下|搜索|最新|实时|新闻|天气|调研|并行|多来源|近期|web search|latest|trending",
         text,
         re.I,
     ):
@@ -86,7 +87,13 @@ async def events(request: ChatRequest):
         return
 
     service = multi_agent_service if route == "multi" else aiops_service
-    token = agent_kbs.set(request.kb_ids)
+    options = request.retrieval_options()
+    scope = options.pop("kb_ids", None)
+    if config.kb_provider == "local":
+        scope = allowed(question, scope)
+    token = agent_kbs.set(scope)
+    run = RetrievalRun(options)
+    run_token = current_run.set(run)
     try:
         async for event in service.execute(question, session_id=sid):
             if event["type"] == "error":
@@ -97,14 +104,17 @@ async def events(request: ChatRequest):
         else:
             raise RuntimeError("任务未返回结果")
     finally:
+        current_run.reset(run_token)
         agent_kbs.reset(token)
     if not answer:
         raise RuntimeError("任务未返回答案")
     if request.stream:
+        if run.citations:
+            yield {"type": "search_results", "data": run.citations}
         yield {"type": "content", "data": answer}
     yield {
         "type": "done",
-        "data": {"answer": answer, "citations": [], "message_id": f"msg_{uuid4().hex}"},
+        "data": {"answer": answer, "citations": run.citations, "message_id": f"msg_{uuid4().hex}"},
     }
 
 
